@@ -1,61 +1,107 @@
-# caelestia
+<h1 align=center>cykler-caelestia dotfiles</h1>
 
-This is the main repo of the Caelestia dotfiles and contains user configs for
-various apps.
+<div align=center>
 
-> [!IMPORTANT]
-> The legacy `install.fish` script in this repo has been removed in favour
-> of the [CLI][cli-repo]'s install command.
->
-> If you have an existing installation with the legacy script, please update
-> the CLI and run the install command to complete the migration.
+Everything around [the shell](https://github.com/cykler-caelestia/shell) in one install: the
+Hyprland config with a key for every shell feature, the terminal and editor configs, and themes for
+your other apps that follow the shell's colours.
 
-> [!IMPORTANT]
-> We have switched to using Lua for the Hyprland config!
-> For everyone with a custom `~/.config/caelestia/hypr-user.conf`
-> or `~/.config/caelestia/hypr-vars.conf`, please convert it to Lua
-> either manually or using one of the available converters online.
->
-> For more information on using these files, see the [Configuring](#configuring) section.
+</div>
 
-## Installation (Arch Linux)
+Based on [caelestia-dots/caelestia](https://github.com/caelestia-dots/caelestia). Nothing in here is
+tied to one machine: monitors, your own keybinds and the shell's settings live in
+`~/.config/caelestia/`, which installs and updates never touch.
 
-Install the CLI from the AUR, then run `caelestia install`.
+| Repo | What it is |
+|---|---|
+| [shell](https://github.com/cykler-caelestia/shell) | The shell itself, built from source by the installer here |
+| [cli](https://github.com/cykler-caelestia/cli) | The `caelestia` command, which deploys and updates these dotfiles |
+| [plugins](https://github.com/cykler-caelestia/plugins) | Add-ons outside the shell, such as the SDDM login screen |
 
-For example:
+## Installation
 
-```sh
-paru -S caelestia-cli
-caelestia install
-```
-
-### Manual installation
-
-Clone this repo, then go through [the manifest](/manifest.toml) and install all packages from the
-components that you want to enable, then copy all the entries from those components.
-
-e.g. for the hyprland component:
+**Supported systems:** Arch Linux and its derivatives (CachyOS, EndeavourOS and the rest of the Arch
+family) and Fedora 45 or newer, running Hyprland on Wayland.
 
 ```sh
-git clone https://github.com/caelestia-dots/caelestia.git
-cd caelestia
-sudo pacman -S --needed hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk ttf-jetbrains-mono-nerd
-mkdir -p $XDG_CONFIG_HOME/hypr
-cp -r hypr/. $XDG_CONFIG_HOME/hypr/
+curl -fsSL https://raw.githubusercontent.com/cykler-caelestia/dotfiles/main/bootstrap.sh | bash
 ```
+
+That clones this repo into `./cykler-caelestia-dotfiles` and runs `install.sh`, which:
+
+1. clones the shell into `~/cykler-caelestia` (or `--shell-dir`), or brings a clean checkout there up to date,
+2. installs the dependencies, then builds and installs the shell from that checkout,
+3. with `--with keybinds`, installs these dotfiles through `caelestia install`.
+
+On an account that still has Hyprland's stock config it offers step 3 by itself. Pass flags through
+after `--`, e.g. `curl -fsSL .../bootstrap.sh | bash -s -- -y`, or clone and run it by hand:
+
+```sh
+git clone https://github.com/cykler-caelestia/dotfiles.git cykler-caelestia-dotfiles
+cd cykler-caelestia-dotfiles
+./install.sh
+```
+
+> **Important:** If you installed `caelestia-shell` or `caelestia-shell-git` from the AUR, the
+> installer removes it first: the shell built here installs the same files.
+
+### Installer options
+
+The installer has a window and a terminal version, and it asks the same questions in both:
+
+| Command | What you get |
+|---|---|
+| `./install.sh` | The window where one can open, this terminal otherwise |
+| `./install.sh --gui` | Always the window |
+| `./install.sh --terminal` | Always this terminal |
+
+The window is drawn by `quickshell`, which this same install is putting there, so a first install on
+a bare system runs in the terminal and says so. Once the shell is in, `./install.sh --gui` opens
+the window for add-ons, the login theme and rebuilds.
+
+| Flag | What it does |
+|---|---|
+| `--with keybinds` | These dotfiles, through `caelestia install` (your `~/.config` is backed up to `~/.config.bak` first) |
+| `--with login-screen` | sddm and the [login theme](https://github.com/cykler-caelestia/plugins), in your colours |
+| `--with wormhole` | AstraSuite's Material 3 desktop portals, built into `~/.local` |
+| `--apps foot,firefox` | Ordinary apps to install along with the shell (`--list-apps` for the list) |
+| `--features ocr,fonts` | Only these optional dependency groups (`--list-features` for the list) |
+| `--install-deps false` | Skip the dependencies, if you already have them |
+| `--repo-only` | Skip AUR packages, and on Fedora the source builds |
+| `--shell-dir DIR` | Keep the shell's checkout somewhere other than `~/cykler-caelestia` |
+| `-y` | Skip the prompts |
+
+`install.sh` asks once, at the end, whether to send an anonymous install count; `--no-ping` skips it.
+
+**Fedora (45+)** uses the same commands. The installer enables the
+[`errornointernet/quickshell`](https://copr.fedorainfracloud.org/coprs/errornointernet/quickshell/) COPR for
+`quickshell-git` (Fedora's own `quickshell` is too old), and
+[`sdegler/hyprland`](https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/) only if you pick the colour
+picker or night light. Fedora doesn't package m3shapes, libcava, `caelestia-cli`, `gpu-screen-recorder` or
+the Material Symbols font, so those are built from source: the libraries and recorder into `/usr`, the cli
+into a venv at `/opt/caelestia-cli` (linked as `/usr/local/bin/caelestia`), and the font into
+`/usr/local/share/fonts`. `caelestia install` skips package installs off Arch and only puts the configs in
+place, so the packages a component needs (zen, obsidian and so on) are yours to install there.
+
+### What gets installed
+
+[`manifest.toml`](/manifest.toml) lists every component: its packages (installed on Arch only) and the
+files it puts in place. `caelestia install` asks which of the optional ones you want. Besides upstream's,
+these follow the shell's colours, repainted after every scheme or wallpaper change by
+`~/.config/caelestia/theme-hooks.sh` (added to `theme.postHook` in `~/.config/caelestia/cli.json`, after
+any hook you already have there):
+
+| Component | Default | What it themes |
+|---|---|---|
+| `fastfetch` | yes | fastfetch, plus `caelestia-fetch`, an animated galaxy beside it |
+| `browsers` | yes | Firefox and Zen: the toolbar, tabs and new tab page in every profile |
+| `obsidian` | no | A `cykler-caelestia` theme in every Obsidian vault |
+| `youtube-music` | no | A `caelestia.css` theme for YouTube Music (pick it in its settings) |
 
 ## Updating
 
-Use `caelestia update` to perform a full system update and update the dots.
-
-## Usage
-
-> [!NOTE]
-> These dots do not contain a login manager (for now), so you must install a
-> login manager yourself unless you want to log in from a TTY. I recommend
-> [`greetd`](https://sr.ht/~kennylevinsen/greetd) with
-> [`tuigreet`](https://github.com/apognu/tuigreet); however, you can use
-> any login manager you want.
+The shell updates itself from *Settings → Updates*, which pulls, rebuilds and restarts it from its
+checkout. For the dotfiles, use `caelestia update`, which updates the system and reapplies them.
 
 ## Configuring
 
@@ -249,6 +295,29 @@ You can find more information on configuring the shell and the CLI in their resp
 | `Ctrl + Shift + Alt + V` | Paste latest clipboard entry         |
 | `Super + Period`         | Open emoji picker                    |
 
+The clipboard history and the emoji picker are the shell's own popups.
+
+---
+
+### Shell panels and tools
+
+| Keybind               | Action                                        |
+| --------------------- | --------------------------------------------- |
+| `Super + Tab`         | Toggle the window overview                    |
+| `Super + A`           | Toggle the dashboard                          |
+| `Super + Shift + U`   | Toggle utilities                              |
+| `Super + I`           | Open settings (Nexus)                         |
+| `Super + Shift + N`   | Toggle the notepad                            |
+| `Super + Shift + T`   | Toggle the to-do list                         |
+| `Super + Shift + D`   | Toggle do not disturb                         |
+| `Super + Shift + F`   | Toggle floating mode for the workspace        |
+| `Ctrl + Alt + Escape` | Click a window to force quit it               |
+| `Super + Shift + O`   | Read the text out of part of the screen (OCR) |
+
+The shell binds a few keys itself, whatever the config says: `Alt + Tab` and `Alt + Shift + Tab` for its
+window switcher, `Super + Shift + Q` for the QR scanner plugin, and the trackpad gestures for the
+overview and the notification popout. All the keys above can be changed on the Keybinds page in Nexus.
+
 ---
 
 ### Shell
@@ -258,5 +327,5 @@ You can find more information on configuring the shell and the CLI in their resp
 | `Ctrl + Super + Alt + R`   | Restart shell |
 | `Ctrl + Super + Shift + R` | Kill shell    |
 
-[shell-repo]: https://github.com/caelestia-dots/shell
-[cli-repo]: https://github.com/caelestia-dots/cli
+[shell-repo]: https://github.com/cykler-caelestia/shell
+[cli-repo]: https://github.com/cykler-caelestia/cli
