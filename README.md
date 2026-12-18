@@ -62,6 +62,7 @@ the window for add-ons, the login theme and rebuilds.
 | Flag | What it does |
 |---|---|
 | `--with keybinds` | These dotfiles, through `caelestia install` (your `~/.config` is backed up to `~/.config.bak` first) |
+| `--components zen,obsidian` | Which optional parts of the dotfiles to add (`''` for none) |
 | `--with login-screen` | sddm and the [login theme](https://github.com/cykler-caelestia/plugins), in your colours |
 | `--with wormhole` | AstraSuite's Material 3 desktop portals, built into `~/.local` |
 | `--apps foot,firefox` | Ordinary apps to install along with the shell (`--list-apps` for the list) |
@@ -71,7 +72,9 @@ the window for add-ons, the login theme and rebuilds.
 | `--shell-dir DIR` | Keep the shell's checkout somewhere other than `~/cykler-caelestia` |
 | `-y` | Skip the prompts |
 
-`install.sh` asks once, at the end, whether to send an anonymous install count; `--no-ping` skips it.
+Every question comes first, then the rest runs on its own: sudo is asked for once and kept fresh,
+and pacman, the AUR helper and `caelestia install` take the answers already given. One of the
+questions is whether to send an anonymous install count; `--no-ping` skips it.
 
 **Fedora (45+)** uses the same commands. The installer enables the
 [`errornointernet/quickshell`](https://copr.fedorainfracloud.org/coprs/errornointernet/quickshell/) COPR for
@@ -86,7 +89,7 @@ place, so the packages a component needs (zen, obsidian and so on) are yours to 
 ### What gets installed
 
 [`manifest.toml`](/manifest.toml) lists every component: its packages (installed on Arch only) and the
-files it puts in place. `caelestia install` asks which of the optional ones you want. Besides upstream's,
+files it puts in place. The installer asks which of the optional ones you want. Besides upstream's,
 these follow the shell's colours, repainted after every scheme or wallpaper change by
 `~/.config/caelestia/theme-hooks.sh` (added to `theme.postHook` in `~/.config/caelestia/cli.json`, after
 any hook you already have there):

@@ -22,6 +22,7 @@
 #   ./install.sh --apps foot,firefox    # also install these apps ('all', or '' for none)
 #   ./install.sh --list-apps            # what the apps are, one per line
 #   ./install.sh --shell-dir DIR        # where the shell checkout is (default ~/cykler-caelestia)
+#   ./install.sh --components zen,obsidian  # optional dotfiles components ("" for none)
 #   ./install.sh --features ocr,fonts   # only these optional dependency groups
 #   ./install.sh --features ''          # required dependencies only
 #   ./install.sh --list-features        # what the groups are, one per line
@@ -43,6 +44,12 @@ SHELL_DIR="${CAELESTIA_SHELL_DIR:-$HOME/cykler-caelestia}"
 PLUGINS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia/plugins"
 # --list-* need the shell's helpers, so they run once every flag (--shell-dir too) is read
 LIST=""
+# optional components of manifest.toml for caelestia install; unset asks, when it can
+COMPONENTS=""
+COMPONENTS_SET=false
+# whether the install-count question has been answered, so it is asked up front with the
+# rest and the install can then run to the end on its own
+PING_ASKED=false
 
 INSTALL_DEPS=true
 REPO_ONLY=false
@@ -189,6 +196,46 @@ apps_set() {
 }
 
 # The same list in the terminal, by number. Only what is not installed yet is offered
+# The optional components of manifest.toml (spotify, obsidian, zen and so on), asked here
+# with the other questions rather than by caelestia install partway through the run
+ask_components() {
+    local reply n picked bad
+    local -a opt=()
+    mapfile -t opt < <(python3 -c 'import sys, tomllib
+for c in tomllib.load(open(sys.argv[1], "rb"))["components"]:
+    if not c.get("default"): print(c["name"])' "$SRC/manifest.toml" 2>/dev/null)
+    (( ${#opt[@]} )) || return 0
+
+    echo
+    echo "Optional parts of the dotfiles (the rest come anyway):"
+    for n in "${!opt[@]}"; do
+        printf '    %d) %s\n' "$((n + 1))" "${opt[n]}"
+    done
+    while true; do
+        reply=""
+        read -rp "Numbers to add, or 'all' [Enter for none] " reply || reply=""
+        picked="" bad=""
+        for n in ${reply//,/ }; do
+            case $n in
+                all) picked="${opt[*]}" ;;
+                none) picked="" ;;
+                *)
+                    if [[ $n =~ ^[1-9][0-9]?$ ]] && (( n <= ${#opt[@]} )); then
+                        picked+=" ${opt[n - 1]}"
+                    else
+                        bad=$n
+                    fi
+                    ;;
+            esac
+        done
+        [[ -z $bad ]] && break
+        echo "There is no '$bad' in the list."
+    done
+    picked=$(echo $picked)
+    COMPONENTS=${picked// /,}
+    COMPONENTS_SET=true
+}
+
 ask_apps() {
     local a name mark reply n picked bad
     local -a open=() marked=()
@@ -396,10 +443,8 @@ install_keybinds() {
         echo "==> On Fedora, Hyprland comes from the hyprland COPR:"
         echo "    sudo dnf copr enable sdegler/hyprland"
         echo "    sudo dnf install hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk"
-    else
-        echo "==> Installing Hyprland and the portals its config starts"
-        caelestia_pkg_install_quiet hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk ttf-jetbrains-mono-nerd
     fi
+    # on Arch, caelestia install puts Hyprland in with the rest of the dotfiles' packages
 
     if ! command -v caelestia >/dev/null; then
         echo "==> The caelestia command is not installed (install-deps.sh puts it in), so the dotfiles were not installed."
@@ -425,9 +470,12 @@ install_keybinds() {
     fi
 
     mkdir -p "$conf/caelestia"
+    # The questions caelestia install would ask (which optional components, and yes to each
+    # package step) are answered before the build, so it runs through on its own. It backs up
+    # ~/.config to ~/.config.bak first, which is its default answer
     echo "==> Installing the dotfiles with caelestia install"
-    local args=()
-    { $ASSUME_YES || ! can_ask; } && args+=(--noconfirm)
+    local args=(--noconfirm)
+    [[ -n $COMPONENTS ]] && args+=(--enable-components "$COMPONENTS")
     caelestia install "${args[@]}" || return 1
     install_icons
     # no terminal at all leaves no way to fix anything from inside the session, so unless the
@@ -648,6 +696,10 @@ while [[ $# -gt 0 ]]; do
             apps_set "$2"; shift 2 ;;
         --apps=*) apps_set "${1#*=}"; shift ;;
         --list-apps) LIST=apps; shift ;;
+        --components)
+            [[ $# -ge 2 ]] || { echo "--components needs a value, e.g. 'zen,obsidian' ('' for none)" >&2; exit 2; }
+            COMPONENTS="$2"; COMPONENTS_SET=true; shift 2 ;;
+        --components=*) COMPONENTS="${1#*=}"; COMPONENTS_SET=true; shift ;;
         # the names these had before add-ons were a list
         --login-screen) addon_add login-screen; shift ;;
         --no-login-screen) addon_drop login-screen; shift ;;
@@ -837,6 +889,31 @@ fi
 
 if can_ask && ! $APPS_NAMED; then
     ask_apps
+fi
+
+if can_ask && ! $COMPONENTS_SET && addon_wanted keybinds; then
+    ask_components
+fi
+
+if can_ask && $PING && [[ ! -f ${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/install-pinged ]]; then
+    echo
+    read -rp "Send a one-time anonymous ping to count total installs (no IP or system data stored)? [Y/n] " reply || reply=n
+    [[ $reply == [nN]* ]] && PING=false
+    PING_ASKED=true
+fi
+
+if can_ask; then
+    echo
+    echo "That is everything. The rest runs on its own: it can take a while, mostly the AUR builds."
+fi
+
+# sudo forgets the password after a few minutes, and the AUR builds alone take longer than
+# that, so without this it is asked for again partway through and the run waits on it. Asked
+# once here instead, and kept fresh until this script ends. The window answers sudo itself.
+if [[ ${CYKLER_INSTALLER:-0} != 1 ]] && sudo -v; then
+    ( while kill -0 $$ 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) &
+    SUDO_KEEPALIVE=$!
+    trap 'kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
 fi
 
 # --- Dependencies ---
@@ -1070,13 +1147,11 @@ ping_install() {
     local marker="$state/install-pinged"
     [[ -f $marker ]] && return 0
 
-    # The window asks with its checkbox; a terminal asks here; --yes takes the default, which is
-    # to send it. A pipe with neither is left alone rather than pinging without being asked.
-    if [[ ${CYKLER_INSTALLER:-0} != 1 ]] && ! $ASSUME_YES; then
-        [[ -t 0 ]] || return 0
-        local reply=""
-        read -rp "Send a one-time anonymous ping to count total installs (no IP or system data stored)? [Y/n] " reply || true
-        [[ $reply == [nN]* ]] && return 0
+    # The window asks with its checkbox, a terminal asked at the start, and --yes takes the
+    # default, which is to send it. A pipe with none of those is left alone rather than
+    # pinging without being asked.
+    if [[ ${CYKLER_INSTALLER:-0} != 1 ]] && ! $ASSUME_YES && ! $PING_ASKED; then
+        return 0
     fi
 
     mkdir -p "$state" 2>/dev/null || true

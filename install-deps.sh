@@ -72,6 +72,7 @@ REQ_REPO=(
     qt6-base qt6-declarative qt6-imageformats qt6-multimedia
     libqalculate libpipewire aubio taglib lm_sensors
     gettext fish
+    ttf-material-symbols-variable
 )
 
 # quickshell is what the shell runs on, m3shapes is a QML module it imports,
@@ -81,7 +82,6 @@ REQ_AUR=(
     aur/quickshell-git
     qt6-m3shapes-git
     libcava
-    ttf-material-symbols-variable
     caelestia-cli
 )
 
@@ -128,7 +128,7 @@ FEATURES=(
     "calendar|Calendar events|Marks the days with GNOME Calendar events on the dashboard|gnome-calendar evolution-data-server python-gobject||gnome-calendar evolution-data-server python3-gobject"
     "camera|Camera alerts|Says in the notch when an app starts using the camera|inotify-tools||inotify-tools"
     "desktop|Desktop links|Opening links, and notifications from scripts|xdg-utils libnotify||xdg-utils libnotify"
-    "fonts|Extra fonts|Rubik and Cascadia Code Nerd Font||ttf-rubik-vf ttf-cascadia-code-nerd|google-rubik-fonts cascadia-code-nf-fonts"
+    "fonts|Extra fonts|Rubik and Cascadia Code Nerd Font|ttf-cascadia-code-nerd|ttf-rubik-vf|google-rubik-fonts cascadia-code-nf-fonts"
     "builds|Build watcher|Follows a GitHub repository's deploys in the notch and the builds card|github-cli||gh"
     "updates|System updater|Checks pending system updates and creates pre-update Btrfs snapshots|pacman-contrib snapper||snapper"
     "portals|Desktop portals (Wormhole)|Builds AstraSuite's Wormhole portal backend, for dialogs that match the shell|qt6-svg wayland wayland-protocols glib2||qt6-qtsvg-devel glib2-devel wayland-devel wayland-protocols-devel"
@@ -339,6 +339,12 @@ for entry in "${PREFERRED_PROVIDERS[@]}"; do
     pacman -T "${entry%%|*}" >/dev/null 2>&1 || REPO_PKGS+=("${entry#*|}")
 done
 
+# The AUR builds need base-devel. Taking it in the same transaction as the rest saves a
+# second pacman run, and a second question, before the first build
+if [[ "$REPO_ONLY" != true && -n $(caelestia_missing_build_tools) ]]; then
+    REPO_PKGS+=(base-devel)
+fi
+
 echo "==> Required, from the official repos. The shell cannot build or run"
 echo "    without these, so they are not optional:"
 printf '    %s\n' "${REQ_REPO[@]}"
@@ -351,12 +357,14 @@ echo
 # pulling one package from a newer repo than the rest gives you errors like
 # "installing libpipewire breaks dependency 'libpipewire=<older>' required by
 # pipewire", because the rest of that stack is still pinned to the old version.
-# pacman lists everything it is about to touch and asks again before it does.
+# The question below is the one yes for all of it, so pacman is not asked again; with
+# the providers picked above it has nothing left to ask, and a conflict it cannot
+# settle on its own still stops it (--noconfirm answers no to removing anything).
 echo "==> Arch cannot install into a half-updated system, so this brings the"
-echo "    system up to date first. pacman will list what that means and ask."
+echo "    system up to date first."
 echo
 if confirm "Update the system and install these?"; then
-    sudo pacman -Syu --needed "${REPO_PKGS[@]}"
+    sudo pacman -Syu --needed --noconfirm "${REPO_PKGS[@]}"
 else
     echo "==> Skipped repo packages. You'll need to install these manually:"
     printf '    %s\n' "${REPO_PKGS[@]}"
@@ -368,7 +376,18 @@ if [[ "$REPO_ONLY" == true ]]; then
     exit 0
 fi
 
-# --- Find or offer to install an AUR helper ---
+echo
+echo "==> Required, from the AUR. quickshell is what the shell runs on, so these"
+echo "    are not optional either:"
+printf '    %s\n' "${AUR_PKGS[@]}"
+echo
+if ! confirm "Build and install these from the AUR?"; then
+    echo "==> Skipped AUR packages. You'll need to install these manually:"
+    printf '    %s\n' "${AUR_PKGS[@]}"
+    exit 0
+fi
+
+# --- Find or install an AUR helper ---
 AUR_HELPER=""
 for helper in yay paru; do
     if command -v "$helper" >/dev/null 2>&1; then
@@ -379,49 +398,32 @@ done
 
 if [[ -z "$AUR_HELPER" ]]; then
     echo
-    echo "==> No AUR helper (yay/paru) found. One is needed to reach the AUR,"
-    echo "    and the AUR is where quickshell and the icon font come from, so"
-    echo "    without it the shell has nothing to run on."
+    # neither yay nor paru: the yes above covers building one, since nothing in the
+    # AUR can be reached without it
+    echo "==> No AUR helper (yay/paru) found, so building yay first."
     caelestia_ensure_build_tools ||
         { echo "==> yay cannot be built, so the AUR packages stay uninstalled."; exit 1; }
-    if confirm "Install yay now (clones and builds it with makepkg)?"; then
-        tmpdir=$(mktemp -d)
-        git clone https://aur.archlinux.org/yay.git "$tmpdir/yay"
-        (cd "$tmpdir/yay" && makepkg -si)
-        rm -rf "$tmpdir"
-        AUR_HELPER="yay"
-    else
-        echo "==> Skipping AUR packages. The shell will NOT run until these are"
-        echo "    installed by hand: ${AUR_PKGS[*]}"
-        exit 0
-    fi
+    tmpdir=$(mktemp -d)
+    git clone --quiet https://aur.archlinux.org/yay.git "$tmpdir/yay"
+    (cd "$tmpdir/yay" && makepkg -si --noconfirm)
+    rm -rf "$tmpdir"
+    AUR_HELPER="yay"
 fi
 
-echo
-echo "==> Required, from the AUR using $AUR_HELPER. quickshell is what the shell"
-echo "    runs on and the symbols font draws every icon in it, so these are not"
-echo "    optional either:"
-printf '    %s\n' "${REQ_AUR[@]}"
-echo
-if confirm "Install the required AUR packages?"; then
-    # a helper can be there with base-devel missing: the AUR packages it pulls
-    # still build here, through makepkg
-    # without these yay stops to ask about clean builds and diffs, which mean nothing to
-    # someone installing a shell; paru's review menu is the same question
-    aur_quiet=()
-    case $AUR_HELPER in
-        yay) aur_quiet=(--answerclean All --answerdiff None) ;;
-        paru) aur_quiet=(--skipreview) ;;
-    esac
-    if caelestia_ensure_build_tools; then
-        "$AUR_HELPER" -S --needed "${aur_quiet[@]+"${aur_quiet[@]}"}" "${AUR_PKGS[@]}"
-    else
-        echo "==> Without base-devel the AUR build cannot run. After installing it:"
-        echo "    $AUR_HELPER -S --needed ${AUR_PKGS[*]}"
-    fi
+# a helper can be there with base-devel missing: the AUR packages it pulls still
+# build here, through makepkg. Without the quiet flags yay stops to ask about clean
+# builds and diffs, which mean nothing to someone installing a shell (paru's review
+# menu is the same question), and --noconfirm because the yes above already covers it
+aur_quiet=(--noconfirm)
+case $AUR_HELPER in
+    yay) aur_quiet+=(--answerclean All --answerdiff None) ;;
+    paru) aur_quiet+=(--skipreview) ;;
+esac
+if caelestia_ensure_build_tools; then
+    "$AUR_HELPER" -S --needed "${aur_quiet[@]}" "${AUR_PKGS[@]}"
 else
-    echo "==> Skipped AUR packages. You'll need to install these manually:"
-    printf '    %s\n' "${AUR_PKGS[@]}"
+    echo "==> Without base-devel the AUR build cannot run. After installing it:"
+    echo "    $AUR_HELPER -S --needed ${AUR_PKGS[*]}"
 fi
 
 # --- Check that libcava still loads ------------------------------------------
@@ -451,4 +453,4 @@ fi
 
 echo
 echo "==> Done."
-echo "Next: clone cykler-caelestia and run the cmake build steps from the README."
+echo "Next: ./install.sh builds and installs the shell, if it is not what ran this."
