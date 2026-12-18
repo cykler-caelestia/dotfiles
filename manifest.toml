@@ -1,4 +1,6 @@
-packages = ["caelestia-shell", "caelestia-cli"]
+# The shell is not here: install.sh builds it from cykler-caelestia/shell, which installs the same
+# files as the AUR caelestia-shell package and would conflict with it.
+packages = ["caelestia-cli"]
 post_install = [
     "test -f ${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json || caelestia scheme set -n caelestia",
     "caelestia shell -d >/dev/null",
@@ -52,6 +54,8 @@ dest = "$XDG_CONFIG_HOME/foot"
 name = "fastfetch"
 default = true
 packages = ["fastfetch"]
+post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/render.py >/dev/null || true"]
+post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/render.py >/dev/null || true"]
 [[components.entries]]
 src = "fastfetch"
 dest = "$XDG_CONFIG_HOME/fastfetch"
@@ -81,6 +85,24 @@ packages = ["thunar"]
 [[components.entries]]
 src = "thunar"
 dest = "$XDG_CONFIG_HOME/Thunar"
+
+[[components]]
+name = "theme-hooks"
+default = true
+post_install = ["python3 $CAELESTIA_DOTS/theme-hooks/add-to-cli.py"]
+post_update = ["python3 $CAELESTIA_DOTS/theme-hooks/add-to-cli.py"]
+[[components.entries]]
+src = "theme-hooks/theme-hooks.sh"
+dest = "$XDG_CONFIG_HOME/caelestia/theme-hooks.sh"
+
+[[components]]
+name = "browsers"
+default = true
+post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/browsers/render.py >/dev/null || true"]
+post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/browsers/render.py >/dev/null || true"]
+[[components.entries]]
+src = "browsers"
+dest = "$XDG_CONFIG_HOME/browsers"
 
 [[components]]
 name = "starship"
@@ -121,7 +143,8 @@ packages = [
 [[components]]
 name = "auth"
 default = true
-packages = ["gnome-keyring", "polkit-gnome"]
+# The shell is the polkit agent
+packages = ["gnome-keyring"]
 
 [[components]]
 name = "network"
@@ -251,7 +274,24 @@ packages = ["uwsm"]
 src = "uwsm"
 dest = "$XDG_CONFIG_HOME/uwsm"
 
-# Zen theming doesn't currently work
 [[components]]
 name = "zen"
 packages = ["zen-browser-bin"]
+
+[[components]]
+name = "obsidian"
+packages = ["obsidian"]
+post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/render.py >/dev/null || true"]
+post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/render.py >/dev/null || true"]
+[[components.entries]]
+src = "obsidian/render.py"
+dest = "$XDG_CONFIG_HOME/obsidian/render.py"
+
+[[components]]
+name = "youtube-music"
+packages = ["youtube-music-bin"]
+post_install = ["python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/YouTube Music/themes/render.py\" >/dev/null || true"]
+post_update = ["python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/YouTube Music/themes/render.py\" >/dev/null || true"]
+[[components.entries]]
+src = "youtube-music/themes/render.py"
+dest = "$XDG_CONFIG_HOME/YouTube Music/themes/render.py"
