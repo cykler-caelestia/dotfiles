@@ -419,6 +419,16 @@ case $AUR_HELPER in
     yay) aur_quiet+=(--answerclean All --answerdiff None) ;;
     paru) aur_quiet+=(--skipreview) ;;
 esac
+# The stable quickshell from the repos conflicts with quickshell-git, and with --noconfirm
+# pacman answers no to taking it out, so the whole AUR step would stop on it. It is swapped
+# here instead. Dependencies are not checked for that one removal: quickshell-git provides
+# quickshell, so whatever needs it is satisfied again straight after. Matched on the exact
+# name, since pacman -Q quickshell also answers for quickshell-git
+if pacman -Qq | grep -qx quickshell && printf '%s\n' "${AUR_PKGS[@]}" | grep -qx 'aur/quickshell-git'; then
+    echo "==> Replacing the stable quickshell with quickshell-git, which the shell needs"
+    sudo pacman -Rdd --noconfirm quickshell
+fi
+
 if caelestia_ensure_build_tools; then
     "$AUR_HELPER" -S --needed "${aur_quiet[@]}" "${AUR_PKGS[@]}"
 else
