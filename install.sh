@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# install.sh — full first-time install of cykler-caelestia (Arch Linux or Fedora)
+# install.sh — full first-time install of cykler-caelestia (Arch Linux or Fedora): the
+# shell, built from a checkout of cykler-caelestia/shell, and these dotfiles around it
 #
 # Usage:
 #   ./install.sh                        # install dependencies, then build and install;
@@ -13,13 +14,14 @@
 #   ./install.sh --terminal             # stay here, even where a window would open
 #   ./install.sh --modules 'plugin;shell'  # build only these (default: extras;plugin;shell)
 #   ./install.sh --with login-screen    # also install an add-on (repeatable, or comma separated)
-#   ./install.sh --with keybinds        # the Caelestia Hyprland config, so the keys work
+#   ./install.sh --with keybinds        # these dotfiles: Hyprland config, keybinds and app themes
 #   ./install.sh --with wormhole        # AstraSuite's Material 3 desktop portals, built into ~/.local
 #   ./install.sh --with all             # every add-on
 #   ./install.sh --without login-screen # drop one again
 #   ./install.sh --list-addons          # what the add-ons are, one per line
 #   ./install.sh --apps foot,firefox    # also install these apps ('all', or '' for none)
 #   ./install.sh --list-apps            # what the apps are, one per line
+#   ./install.sh --shell-dir DIR        # where the shell checkout is (default ~/cykler-caelestia)
 #   ./install.sh --features ocr,fonts   # only these optional dependency groups
 #   ./install.sh --features ''          # required dependencies only
 #   ./install.sh --list-features        # what the groups are, one per line
@@ -28,11 +30,19 @@
 # somewhere else - another package's theme directory, /etc, your home - so none
 # of them happen unless they are asked for by name.
 #
-# Run it from a checkout of the repo, or from anywhere to clone it first.
+# Run it from a checkout of this repo. The shell is cloned into --shell-dir, or
+# updated there when it is a clean checkout already, and built from there.
 
 set -euo pipefail
 
-REPO_URL="https://github.com/cykler-caelestia/shell.git"
+SHELL_URL="https://github.com/cykler-caelestia/shell.git"
+DOTS_URL="https://github.com/cykler-caelestia/dotfiles.git"
+PLUGINS_URL="https://github.com/cykler-caelestia/plugins.git"
+# the shell looks for its checkout here when nothing else says where it is
+SHELL_DIR="${CAELESTIA_SHELL_DIR:-$HOME/cykler-caelestia}"
+PLUGINS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia/plugins"
+# --list-* need the shell's helpers, so they run once every flag (--shell-dir too) is read
+LIST=""
 
 INSTALL_DEPS=true
 REPO_ONLY=false
@@ -54,7 +64,7 @@ ADDONS=(login-screen keybinds wormhole)
 addon_label() {
     case "$1" in
         login-screen) echo "SDDM login screen" ;;
-        keybinds) echo "Hyprland keybinds" ;;
+        keybinds) echo "Dotfiles and keybinds" ;;
         wormhole) echo "Desktop portals (Wormhole)" ;;
         *) echo "$1" ;;
     esac
@@ -63,7 +73,7 @@ addon_label() {
 addon_summary() {
     case "$1" in
         login-screen) echo "Installs sddm and its theme, in your colours, from your next login" ;;
-        keybinds) echo "The Caelestia Hyprland config, so the keys work and the Keybinds page fills" ;;
+        keybinds) echo "The Hyprland config with keys for every shell feature, a terminal and the app themes, through caelestia install" ;;
         wormhole) echo "Builds AstraSuite's Wormhole portal backend into ~/.local and selects it for desktop portals" ;;
         *) echo "" ;;
     esac
@@ -73,7 +83,7 @@ addon_summary() {
 addon_paths() {
     case "$1" in
         login-screen) echo "/usr/share/sddm/themes/cykler-caelestia, /etc/sddm.conf.d, /etc/systemd/system/caelestia-sddm-net.{service,timer}" ;;
-        keybinds) echo "~/.config/hypr, ~/.config/caelestia" ;;
+        keybinds) echo "~/.config (backed up to ~/.config.bak first), ~/.config/caelestia/cli.json" ;;
         wormhole) echo "~/.local/bin/wormhole, ~/.local/share/xdg-desktop-portal, ~/.config/xdg-desktop-portal/portals.conf" ;;
         *) echo "" ;;
     esac
@@ -273,11 +283,43 @@ install_apps() {
 # --- The keybinds add-on ---
 # The keys themselves are Hyprland's, and the shell draws its Keybinds page from
 # ~/.config/hypr/variables.lua, so an account without that folder has no keys and
-# an empty page. `caelestia install` would put it there, but it also installs the
-# AUR package caelestia-shell, which writes the same files as this fork and stops
-# on the conflict. So only the Hyprland part of the dots is copied here.
-DOTS_URL="https://github.com/caelestia-dots/caelestia.git"
-DOTS_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/cykler-caelestia/dots"
+# an empty page. The add-on puts this repo in place through `caelestia install`,
+# which reads manifest.toml: the Hyprland config, the terminal and the app themes,
+# and on Arch the packages each of them needs. manifest.toml leaves out the AUR
+# caelestia-shell, which would conflict with the shell built here.
+
+# The cli clones the dots it installs from dots.url in its config, which is
+# upstream's until it is told otherwise. Only that key is set; the rest of the
+# file is the user's.
+point_cli_at_dots() {
+    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/cli.json"
+    mkdir -p "$(dirname "$conf")"
+    python3 - "$conf" "$DOTS_URL" <<'PY2'
+import json, os, sys
+
+conf_path, url = sys.argv[1], sys.argv[2]
+try:
+    with open(conf_path) as f:
+        conf = json.load(f)
+except FileNotFoundError:
+    conf = {}
+except ValueError:
+    sys.exit(f"{conf_path} is not valid JSON, so the cli could not be pointed at these dotfiles")
+if not isinstance(conf, dict):
+    sys.exit(f"{conf_path} is not a JSON object, so the cli could not be pointed at these dotfiles")
+dots = conf.get("dots") if isinstance(conf.get("dots"), dict) else {}
+if dots.get("url") == url:
+    sys.exit(0)
+dots["url"] = url
+conf["dots"] = dots
+
+tmp = conf_path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(conf, f, indent=4)
+    f.write("\n")
+os.replace(tmp, conf_path)
+PY2
+}
 
 # The config's keys start foot, firefox, codium, thunar and pwvucontrol, and a fresh install
 # seldom has all of them, so Super+T and the rest do nothing at all. Where one is missing and
@@ -359,14 +401,11 @@ install_keybinds() {
         caelestia_pkg_install_quiet hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk ttf-jetbrains-mono-nerd
     fi
 
-    echo "==> Fetching the Caelestia dotfiles"
-    if [[ -d $DOTS_DIR/.git ]]; then
-        git -C "$DOTS_DIR" pull --ff-only --quiet ||
-            echo "==> Could not update the dotfiles copy; using the one already there."
-    else
-        mkdir -p "$(dirname "$DOTS_DIR")"
-        git clone --depth 1 --quiet "$DOTS_URL" "$DOTS_DIR"
+    if ! command -v caelestia >/dev/null; then
+        echo "==> The caelestia command is not installed (install-deps.sh puts it in), so the dotfiles were not installed."
+        return 1
     fi
+    point_cli_at_dots || return 1
 
     # An existing folder is moved aside, never merged: the two configs would
     # interleave, which is the conflict this add-on exists to avoid. Named by the
@@ -385,8 +424,11 @@ install_keybinds() {
         fi
     fi
 
-    mkdir -p "$hypr" "$conf/caelestia"
-    cp -a "$DOTS_DIR/hypr/." "$hypr/"
+    mkdir -p "$conf/caelestia"
+    echo "==> Installing the dotfiles with caelestia install"
+    local args=()
+    { $ASSUME_YES || ! can_ask; } && args+=(--noconfirm)
+    caelestia install "${args[@]}" || return 1
     install_icons
     # no terminal at all leaves no way to fix anything from inside the session, so unless the
     # apps were chosen by name, this one comes with the keys
@@ -400,9 +442,7 @@ install_keybinds() {
     echo "    $conf/caelestia/hypr-vars.lua (keybinds, default apps) and hypr-user.lua."
     echo "    Log out and back in, so Hyprland loads it."
     echo
-    echo "    Do not run 'caelestia update' with this fork: it installs the AUR shell"
-    echo "    package, which conflicts with this one. To update the config:"
-    echo "      git -C $DOTS_DIR pull && cp -a $DOTS_DIR/hypr/. $hypr/"
+    echo "    To update the dotfiles later: caelestia update"
 }
 
 # --- The login-screen add-on ---
@@ -436,15 +476,24 @@ addon_run() {
         login-screen)
             echo "==> Installing the sddm theme"
             install_sddm
-            sudo "$SRC/sddm/install-theme.sh" --current
+            # the theme is in cykler-caelestia/plugins, kept in a checkout of its own
+            if [[ -d $PLUGINS_DIR/.git ]]; then
+                git -C "$PLUGINS_DIR" pull --ff-only --quiet ||
+                    echo "==> Could not update the plugins checkout; using the one already there."
+            else
+                mkdir -p "$(dirname "$PLUGINS_DIR")"
+                git clone --depth 1 --quiet "$PLUGINS_URL" "$PLUGINS_DIR"
+            fi
+            sudo "$PLUGINS_DIR/sddm/install-theme.sh" --current
             # paint it in this account's colours straight away, rather than leaving
-            # the greeter on the shipped default until the next wallpaper change
-            "$SRC/sddm/sync-sddm.sh" || true
+            # the greeter on the shipped default until the next wallpaper change. The
+            # painting is the shell's own script, so it follows the shell's scheme
+            "$SHELL_DIR/sddm/sync-sddm.sh" || true
             ;;
         keybinds) install_keybinds ;;
         wormhole)
             echo "==> Building and installing Wormhole, the Material 3 desktop portal"
-            bash "$SRC/assets/wormhole-portal.sh" --install
+            bash "$SHELL_DIR/assets/wormhole-portal.sh" --install
             ;;
         *)
             echo "No such add-on: $1" >&2
@@ -516,6 +565,47 @@ phase() {
     return 0
 }
 
+# The shell's checkout: the build happens there, and install-deps.sh and this script take
+# their distro helpers from its scripts/ rather than keeping copies that drift. Cloned when
+# it is missing; with --update, a clean checkout is also brought up to date, since an old
+# one would install whatever was current back then. Talks on stderr, so the --list-*
+# output the installer window reads stays clean.
+SHELL_READY=false
+ensure_shell() {
+    if [[ -d $SHELL_DIR/.git ]]; then
+        if [[ ! -f $SHELL_DIR/scripts/shell-update.sh ]]; then
+            echo "$SHELL_DIR is a git checkout, but not of the shell. Pass --shell-dir to put the shell somewhere else." >&2
+            exit 1
+        fi
+        if [[ ${1:-} == --update ]]; then
+            if [[ -n $(git -C "$SHELL_DIR" status --porcelain 2>/dev/null) ]]; then
+                echo "==> Using the shell checkout at $SHELL_DIR as it is: it has local changes." >&2
+            elif git -C "$SHELL_DIR" pull --ff-only --quiet 2>/dev/null; then
+                echo "==> Updated the shell checkout at $SHELL_DIR." >&2
+            else
+                echo "==> Could not update the shell checkout at $SHELL_DIR; using it as it is." >&2
+            fi
+        fi
+    elif [[ -e $SHELL_DIR ]]; then
+        echo "$SHELL_DIR is already there and is not a git checkout. Move it aside, or pass --shell-dir." >&2
+        exit 1
+    else
+        if ! command -v git >/dev/null; then
+            if command -v pacman >/dev/null; then
+                sudo pacman -S --needed --noconfirm git >&2
+            else
+                sudo dnf install -y git >&2
+            fi
+        fi
+        echo "==> Cloning the shell into $SHELL_DIR" >&2
+        mkdir -p "$(dirname "$SHELL_DIR")"
+        git clone --quiet "$SHELL_URL" "$SHELL_DIR" >&2
+    fi
+    SHELL_DIR=$(cd "$SHELL_DIR" && pwd)
+    export CAELESTIA_SHELL_DIR=$SHELL_DIR
+    SHELL_READY=true
+}
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --install-deps)
@@ -535,7 +625,11 @@ while [[ $# -gt 0 ]]; do
             [[ $# -ge 2 ]] || { echo "--features needs a value, e.g. 'ocr,fonts' (try --list-features)" >&2; exit 2; }
             FEATURES="$2"; FEATURES_SET=true; shift 2 ;;
         --features=*) FEATURES="${1#*=}"; FEATURES_SET=true; shift ;;
-        --list-features) ./install-deps.sh --list-features; exit 0 ;;
+        --list-features) LIST=features; shift ;;
+        --shell-dir)
+            [[ $# -ge 2 ]] || { echo "--shell-dir needs a directory" >&2; exit 2; }
+            SHELL_DIR="$2"; shift 2 ;;
+        --shell-dir=*) SHELL_DIR="${1#*=}"; shift ;;
         --modules)
             [[ $# -ge 2 ]] || { echo "--modules needs a value, e.g. 'plugin;shell'" >&2; exit 2; }
             MODULES="$2"; shift 2 ;;
@@ -552,11 +646,7 @@ while [[ $# -gt 0 ]]; do
             [[ $# -ge 2 ]] || { echo "--apps needs a value, e.g. 'foot,firefox' (try --list-apps)" >&2; exit 2; }
             apps_set "$2"; shift 2 ;;
         --apps=*) apps_set "${1#*=}"; shift ;;
-        --list-apps)
-            source "$(dirname "${BASH_SOURCE[0]}")/scripts/distro.sh"
-            list_apps
-            exit 0
-            ;;
+        --list-apps) LIST=apps; shift ;;
         # the names these had before add-ons were a list
         --login-screen) addon_add login-screen; shift ;;
         --no-login-screen) addon_drop login-screen; shift ;;
@@ -579,6 +669,21 @@ while [[ $# -gt 0 ]]; do
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
+
+case $LIST in
+    features)
+        ensure_shell
+        "$(dirname "${BASH_SOURCE[0]}")/install-deps.sh" --list-features
+        exit 0
+        ;;
+    apps)
+        ensure_shell
+        # shellcheck source=/dev/null
+        source "$SHELL_DIR/scripts/distro.sh"
+        list_apps
+        exit 0
+        ;;
+esac
 
 confirm() {
     $ASSUME_YES && return 0
@@ -669,6 +774,8 @@ if [[ $WITH_GUI -eq 1 ]]; then
     blocker=$(gui_blocker)
     if [[ -z $blocker ]]; then
         echo "Opening the installer window. To stay in the terminal, run ./install.sh --terminal."
+        # the window draws in the shell's font and shows its screenshots, from its checkout
+        ensure_shell
         CYKLER_INSTALL_ARGS="${GUI_ARGS[*]}" exec qs -p "$SRC/installer.qml"
     fi
     echo "No installer window: $blocker."
@@ -698,20 +805,12 @@ fi
 [[ $EUID -ne 0 ]] || { echo "Run as your normal user, not root (sudo is used where needed)." >&2; exit 1; }
 
 # --- Source ---
-if [[ ! -f CMakeLists.txt || ! -f install-deps.sh ]]; then
-    if ! command -v git >/dev/null; then
-        if command -v pacman >/dev/null; then
-            sudo pacman -S --needed --noconfirm git
-        else
-            sudo dnf install -y git
-        fi
-    fi
-    git clone "$REPO_URL" cykler-caelestia
-    cd cykler-caelestia
-fi
+# Everything from here builds in the shell's checkout
+ensure_shell --update
+cd "$SHELL_DIR"
 
-# shellcheck source=scripts/distro.sh
-source ./scripts/distro.sh
+# shellcheck source=/dev/null
+source "$SHELL_DIR/scripts/distro.sh"
 DISTRO=$(caelestia_distro)
 [[ -n $DISTRO ]] || { caelestia_unsupported_msg >&2; exit 1; }
 
@@ -746,7 +845,7 @@ if $INSTALL_DEPS; then
     $ASSUME_YES && deps_args+=(--yes)
     $REPO_ONLY && deps_args+=(--repo-only)
     $FEATURES_SET && deps_args+=(--features "$FEATURES")
-    ./install-deps.sh "${deps_args[@]}"
+    "$SRC/install-deps.sh" "${deps_args[@]}"
 else
     echo "Skipping dependencies (--install-deps false)."
 fi
@@ -792,8 +891,8 @@ record_repo_path() {
     mkdir -p "$(dirname "$conf")"
 
     # python3 rather than jq, which is not a dependency of the shell
-    # $PWD, not $SRC: run from anywhere, this script clones the repo and moves into it
-    python3 - "$conf" "$PWD" <<'PY'
+    # the shell's checkout, not this repo's: the Update page pulls and rebuilds the shell
+    python3 - "$conf" "$SHELL_DIR" <<'PY'
 import json, os, sys
 
 conf_path, checkout = sys.argv[1], os.path.realpath(sys.argv[2])
@@ -996,5 +1095,5 @@ else
     echo "Done. Start the shell with: caelestia shell -d"
     echo "Nothing starts it at login yet. Add this to your Hyprland config to do that:"
     echo "    hl.on(\"hyprland.start\", function() hl.exec_cmd(\"caelestia shell -d\") end)"
-    echo "or rerun the installer with --with keybinds for the full Caelestia config."
+    echo "or rerun the installer with --with keybinds for these dotfiles."
 fi

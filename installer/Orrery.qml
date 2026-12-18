@@ -601,7 +601,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.margins: Theme.dp(26)
             anchors.bottomMargin: orrery.footHeight
-            dir: Qt.resolvedUrl("../docs/screenshots").toString().replace("file://", "")
+            dir: `${Install.shellDir}/docs/screenshots`
             opacity: orrery.shotsUp ? 1 : 0
             visible: opacity > 0
 

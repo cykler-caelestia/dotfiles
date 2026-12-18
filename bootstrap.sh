@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# bootstrap.sh — one-line installer: clones cykler-caelestia and hands off to install.sh.
+# bootstrap.sh — one-line installer: clones these dotfiles and hands off to install.sh,
+# which clones and builds the shell itself.
 #
 # Usage (from anywhere, needs nothing checked out first):
-#   curl -fsSL https://raw.githubusercontent.com/cykler-caelestia/shell/main/bootstrap.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/cykler-caelestia/dotfiles/main/bootstrap.sh | bash
 #
 # Pass install.sh's own flags through after --:
 #   curl -fsSL .../bootstrap.sh | bash -s -- -y
@@ -16,8 +17,9 @@
 
 set -euo pipefail
 
-REPO_URL="https://github.com/cykler-caelestia/shell.git"
-DEST="cykler-caelestia"
+REPO_URL="https://github.com/cykler-caelestia/dotfiles.git"
+# not cykler-caelestia: that is where install.sh puts the shell
+DEST="cykler-caelestia-dotfiles"
 
 # Same checks install.sh itself makes, done here too so a clone (the assets folder alone
 # makes this a real download) isn't wasted on a machine that was going to fail anyway.

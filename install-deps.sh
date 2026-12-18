@@ -41,10 +41,17 @@ while [[ $# -gt 0 ]]; do
 done
 LIST_FEATURES="${LIST_FEATURES:-false}"
 REBUILD_LIBCAVA="${REBUILD_LIBCAVA:-false}"
-SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# The distro and build helpers are the shell's, from its checkout (install.sh clones it first
+# and says where). Run on its own, this looks where install.sh would have put it.
+SHELL_SCRIPTS="${CAELESTIA_SHELL_DIR:-$HOME/cykler-caelestia}/scripts"
+if [[ ! -f $SHELL_SCRIPTS/distro.sh ]]; then
+    echo "install-deps.sh: the shell's checkout is not at ${SHELL_SCRIPTS%/scripts}. Run ./install.sh, which clones it," >&2
+    echo "                 or set CAELESTIA_SHELL_DIR to where it is." >&2
+    exit 1
+fi
 
 # shellcheck source=scripts/distro.sh
-source "$SCRIPT_DIR/scripts/distro.sh"
+source "$SHELL_SCRIPTS/distro.sh"
 DISTRO=$(caelestia_distro)
 if [[ -z $DISTRO ]]; then
     caelestia_unsupported_msg >&2
@@ -171,7 +178,7 @@ confirm() {
 }
 
 # shellcheck source=scripts/deps-check.sh
-source "$SCRIPT_DIR/scripts/deps-check.sh"
+source "$SHELL_SCRIPTS/deps-check.sh"
 
 if [[ "$REBUILD_LIBCAVA" == true ]]; then
     caelestia_rebuild_libcava
@@ -184,7 +191,7 @@ fi
 # Arch's is below.
 if [[ $DISTRO == fedora ]]; then
     # shellcheck source=scripts/fedora-build.sh
-    source "$SCRIPT_DIR/scripts/fedora-build.sh"
+    source "$SHELL_SCRIPTS/fedora-build.sh"
 
     F_PKGS=("${FEDORA_REQ_REPO[@]}" "${CAELESTIA_FEDORA_BUILD_DEPS[@]}")
     F_COPR_PKGS=("${FEDORA_REQ_COPR[@]}")

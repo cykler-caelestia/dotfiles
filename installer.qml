@@ -473,7 +473,7 @@ ShellRoot {
         onClosed: root.windowClosed()
 
         FontLoader {
-            source: Qt.resolvedUrl("assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf")
+            source: `file://${Install.shellDir}/assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf`
         }
 
         Orrery {
