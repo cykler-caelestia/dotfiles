@@ -151,8 +151,13 @@ Item {
             ListView {
                 id: logView
 
-                anchors.fill: parent
+                // stops above the line being redrawn, which would otherwise sit on top of the last one
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: liveLine.visible ? liveLine.top : parent.bottom
                 anchors.margins: Theme.dp(14)
+                anchors.bottomMargin: liveLine.visible ? Theme.dp(4) : Theme.dp(14)
                 model: Install.log
                 spacing: Theme.dp(1)
                 clip: true
@@ -174,11 +179,15 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                // follow the tail, the way a terminal does
+                // follow the tail, the way a terminal does, including when the live line
+                // comes and goes and the list gets shorter or taller under it
                 onCountChanged: logView.positionViewAtEnd()
+                onHeightChanged: logView.positionViewAtEnd()
             }
 
             Text {
+                id: liveLine
+
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
