@@ -145,6 +145,18 @@ return {
     kbRestoreLock              = "SUPER + ALT + L",
     kbSleep                    = "SUPER + SHIFT + L",
 
+    -- Shell panels and tools
+    kbOverview                 = "SUPER + Tab",
+    kbDashboard                = "SUPER + A",
+    kbUtilities                = "SUPER + SHIFT + U",
+    kbSettings                 = "SUPER + I",
+    kbNotepad                  = "SUPER + SHIFT + N",
+    kbTodo                     = "SUPER + SHIFT + T",
+    kbDoNotDisturb             = "SUPER + SHIFT + D",
+    kbFloatingWs               = "SUPER + SHIFT + F",
+    kbForceQuit                = "CTRL + ALT + Escape",
+    kbReadText                 = "SUPER + SHIFT + O",
+
     -- Clipboard and emoji picker
     kbClipboard                = "SUPER + V",
     kbClipboardDel             = "SUPER + ALT + V",

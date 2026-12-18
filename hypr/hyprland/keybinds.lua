@@ -66,6 +66,18 @@ create_bind(vars.kbClearNotifs, hl.dsp.global("caelestia:clearNotifs"), locked)
 create_bind(vars.kbShowPanels, hl.dsp.global("caelestia:showall"))
 create_bind(vars.kbLock, hl.dsp.global("caelestia:lock"))
 
+-- Shell panels and tools
+create_bind(vars.kbOverview, hl.dsp.global("caelestia:overview"))
+create_bind(vars.kbDashboard, hl.dsp.global("caelestia:dashboard"))
+create_bind(vars.kbUtilities, hl.dsp.global("caelestia:utilities"))
+create_bind(vars.kbSettings, hl.dsp.global("caelestia:nexus"))
+create_bind(vars.kbNotepad, hl.dsp.global("caelestia:notepadPopout"))
+create_bind(vars.kbTodo, hl.dsp.global("caelestia:todoPopout"))
+create_bind(vars.kbDoNotDisturb, hl.dsp.global("caelestia:toggleDnd"))
+create_bind(vars.kbFloatingWs, hl.dsp.global("caelestia:floatingWorkspace"))
+create_bind(vars.kbForceQuit, hl.dsp.global("caelestia:forceQuit"))
+create_bind(vars.kbReadText, hl.dsp.global("caelestia:ocr"))
+
 -- Restore lock
 create_bind(vars.kbRestoreLock, function()
     hl.dispatch(hl.dsp.exec_cmd("caelestia shell -d"))
@@ -202,9 +214,9 @@ create_bind(
 create_bind(vars.kbSleep, hl.dsp.exec_cmd(vars.sleepGestureCmd), locked)
 
 -- Clipboard and emoji picker
-create_bind(vars.kbClipboard, hl.dsp.exec_cmd("pkill fuzzel || caelestia clipboard"))
+create_bind(vars.kbClipboard, hl.dsp.global("caelestia:clipboard"))
 create_bind(vars.kbClipboardDel, hl.dsp.exec_cmd("pkill fuzzel || caelestia clipboard -d"))
-create_bind(vars.kbEmoji, hl.dsp.exec_cmd("pkill fuzzel || caelestia emoji -p"))
+create_bind(vars.kbEmoji, hl.dsp.global("caelestia:emoji"))
 create_bind(
     vars.kbClipboardPasteLatest,
     hl.dsp.exec_cmd('sleep 0.5s && ydotool type -d 1 "$(cliphist list | head -1 | cliphist decode)"'),
