@@ -823,8 +823,84 @@ gui_blocker() {
     fi
 }
 
+# A text console with no desktop on it at all: the first boot of a fresh install. There is
+# nothing to draw the window in, so a bare Hyprland session is started just for it. Only on a
+# real console, since over ssh there is no screen for it, and only on Arch for now: Fedora's
+# Hyprland and quickshell come from COPRs that the dependency step sets up later
+bare_console() {
+    [[ ${CYKLER_INSTALLER:-0} != 1 ]] || return 1
+    [[ -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} ]] || return 1
+    [[ -t 0 && -t 1 ]] || return 1
+    [[ $(tty 2>/dev/null) == /dev/tty[0-9]* ]] || return 1
+    command -v pacman >/dev/null || return 1
+    [[ -f $SRC/installer.qml ]]
+}
+
+# Installs what the window needs (Hyprland, quickshell and the fonts it draws in), then runs
+# it in a session with nothing else in it. The session ends when the window closes, back on
+# this console, and the install itself runs in the window as it would anywhere else. The
+# stable quickshell is enough to draw the window; the dependency step swaps it for
+# quickshell-git, which the shell needs, while the window carries on.
+gui_session() {
+    local pkgs=(ttf-material-symbols-variable noto-fonts)
+    command -v Hyprland >/dev/null || pkgs+=(hyprland)
+    command -v qs >/dev/null || pkgs+=(quickshell)
+    echo "==> Installing what the installer window needs: ${pkgs[*]}"
+    sudo pacman -Syu --needed --noconfirm "${pkgs[@]}" || return 1
+    ensure_shell
+
+    local dir="${XDG_RUNTIME_DIR:-/tmp}/cykler-install-session"
+    mkdir -p "$dir"
+    printf '#!/usr/bin/env bash\nqs -p %q\nhyprctl dispatch %q >/dev/null\n' \
+        "$SRC/installer.qml" 'hl.dsp.exit()' > "$dir/run.sh"
+    cat > "$dir/hyprland.lua" <<EOF
+-- A session with nothing in it but the installer window; it ends when the window closes
+hl.config({
+    misc = {
+        disable_hyprland_logo   = true,
+        force_default_wallpaper = 0,
+    },
+    ecosystem = {
+        no_update_news  = true,
+        no_donation_nag = true,
+    },
+    cursor = {
+        no_hardware_cursors = true,
+    },
+})
+
+hl.on("hyprland.start", function()
+    hl.exec_cmd("bash '$dir/run.sh'")
+end)
+EOF
+
+    echo "==> Starting a Hyprland session for the installer window. It ends when the window closes."
+    local launcher=(start-hyprland --)
+    command -v start-hyprland >/dev/null || launcher=(Hyprland)
+    CYKLER_INSTALL_ARGS="${GUI_ARGS[*]}" "${launcher[@]}" --config "$dir/hyprland.lua"
+
+    echo
+    if [[ -d /etc/xdg/quickshell/caelestia ]]; then
+        echo "The installer window has closed. Start your desktop with: start-hyprland"
+    else
+        echo "The installer window has closed before the shell was installed."
+        echo "Run ./install.sh again to carry on, or ./install.sh --terminal to stay in the terminal."
+    fi
+    exit 0
+}
+
+if [[ $WITH_GUI -eq 0 ]] && bare_console && can_ask; then
+    echo "No desktop is running here, so the installer window has nowhere to open."
+    if confirm_yes "Start a temporary Hyprland session and install from the window?"; then
+        gui_session || echo "Could not start the session; carrying on in the terminal."
+    fi
+fi
+
 if [[ $WITH_GUI -eq 1 ]]; then
     blocker=$(gui_blocker)
+    if [[ -n $blocker ]] && bare_console; then
+        gui_session || echo "Could not start the session; carrying on in the terminal."
+    fi
     if [[ -z $blocker ]]; then
         echo "Opening the installer window. To stay in the terminal, run ./install.sh --terminal."
         # the window draws in the shell's font and shows its screenshots, from its checkout

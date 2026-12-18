@@ -55,9 +55,11 @@ The installer has a window and a terminal version, and it asks the same question
 | `./install.sh --gui` | Always the window |
 | `./install.sh --terminal` | Always this terminal |
 
-The window is drawn by `quickshell`, which this same install is putting there, so a first install on
-a bare system runs in the terminal and says so. Once the shell is in, `./install.sh --gui` opens
-the window for add-ons, the login theme and rebuilds.
+The window is drawn by `quickshell`. On a fresh Arch install with no desktop yet, run from the text
+console, the installer offers to put in Hyprland and quickshell and start a bare session with only the
+window in it (`--gui` does this without asking); the session ends when the window closes. Over ssh, or
+on Fedora, a first install runs in the terminal and says so. Once the shell is in, `./install.sh --gui`
+opens the window for add-ons, the login theme and rebuilds.
 
 | Flag | What it does |
 |---|---|
