@@ -413,22 +413,17 @@ fi
 # a helper can be there with base-devel missing: the AUR packages it pulls still
 # build here, through makepkg. Without the quiet flags yay stops to ask about clean
 # builds and diffs, which mean nothing to someone installing a shell (paru's review
-# menu is the same question), and --noconfirm because the yes above already covers it
-aur_quiet=(--noconfirm)
+# menu is the same question), and --noconfirm because the yes above already covers it.
+# --useask lets the helper answer yes when a package it installs conflicts with one already
+# there: the stable quickshell from the repos and quickshell-git are the usual pair, and with
+# --noconfirm alone pacman answers no and the whole step stops. The swap happens when
+# quickshell-git is installed, at the end, not before its build, so an installer window drawn
+# by the stable quickshell keeps its files the whole time
+aur_quiet=(--noconfirm --useask)
 case $AUR_HELPER in
     yay) aur_quiet+=(--answerclean All --answerdiff None) ;;
     paru) aur_quiet+=(--skipreview) ;;
 esac
-# The stable quickshell from the repos conflicts with quickshell-git, and with --noconfirm
-# pacman answers no to taking it out, so the whole AUR step would stop on it. It is swapped
-# here instead. Dependencies are not checked for that one removal: quickshell-git provides
-# quickshell, so whatever needs it is satisfied again straight after. Matched on the exact
-# name, since pacman -Q quickshell also answers for quickshell-git
-if pacman -Qq | grep -qx quickshell && printf '%s\n' "${AUR_PKGS[@]}" | grep -qx 'aur/quickshell-git'; then
-    echo "==> Replacing the stable quickshell with quickshell-git, which the shell needs"
-    sudo pacman -Rdd --noconfirm quickshell
-fi
-
 if caelestia_ensure_build_tools; then
     "$AUR_HELPER" -S --needed "${aur_quiet[@]}" "${AUR_PKGS[@]}"
 else

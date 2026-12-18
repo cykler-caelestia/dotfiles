@@ -886,7 +886,12 @@ EOF
     CYKLER_INSTALL_ARGS="${GUI_ARGS[*]}" "${launcher[@]}" --config "$dir/hyprland.lua"
 
     echo
-    if [[ -d /etc/xdg/quickshell/caelestia ]]; then
+    # the install runs in runner.py, which outlives the window on purpose, so a window closed
+    # partway through leaves the install going rather than stopping it
+    if pgrep -f "$SRC/installer/runner.py" >/dev/null 2>&1; then
+        echo "The installer window has closed, but the install is still running without it."
+        echo "./install.sh --gui opens the window again where it is; when it is done, start-hyprland."
+    elif [[ -d /etc/xdg/quickshell/caelestia ]]; then
         echo "The installer window has closed. Start your desktop with: start-hyprland"
     else
         echo "The installer window has closed before the shell was installed."
