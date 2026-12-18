@@ -24,7 +24,9 @@ DEST="cykler-caelestia-dotfiles"
 # Same checks install.sh itself makes, done here too so a clone (the assets folder alone
 # makes this a real download) isn't wasted on a machine that was going to fail anyway.
 if command -v pacman >/dev/null; then
-    PKG_INSTALL=(sudo pacman -S --needed --noconfirm)
+    # -Syu, not -S: an install whose package list is a few days old asks the mirrors for
+    # versions they no longer have, and Arch does not support a half-updated system anyway
+    PKG_INSTALL=(sudo pacman -Syu --needed --noconfirm)
 elif command -v dnf >/dev/null; then
     PKG_INSTALL=(sudo dnf install -y)
 else

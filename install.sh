@@ -592,7 +592,8 @@ ensure_shell() {
     else
         if ! command -v git >/dev/null; then
             if command -v pacman >/dev/null; then
-                sudo pacman -S --needed --noconfirm git >&2
+                # -Syu for the same reason as bootstrap.sh: a stale package list 404s
+                sudo pacman -Syu --needed --noconfirm git >&2
             else
                 sudo dnf install -y git >&2
             fi
