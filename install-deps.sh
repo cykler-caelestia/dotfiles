@@ -324,6 +324,21 @@ for f in "${FEATURES[@]}"; do
     for p in $(feature_field "$f" 5); do AUR_PKGS+=("$p"); done
 done
 
+# Where a dependency can be met by more than one package, pacman stops partway through and
+# asks which one, and the first in its list is seldom the one these dotfiles use. These are
+# the ones this install reaches. Each is only asked for when nothing installed provides it
+# yet, so a system that has already chosen (jack2, say) keeps its choice rather than being
+# asked to swap it out.
+PREFERRED_PROVIDERS=(
+    "jack|pipewire-jack"
+    "qt6-multimedia-backend|qt6-multimedia-ffmpeg"
+    "ttf-font|noto-fonts"
+    "libxtables.so|iptables"
+)
+for entry in "${PREFERRED_PROVIDERS[@]}"; do
+    pacman -T "${entry%%|*}" >/dev/null 2>&1 || REPO_PKGS+=("${entry#*|}")
+done
+
 echo "==> Required, from the official repos. The shell cannot build or run"
 echo "    without these, so they are not optional:"
 printf '    %s\n' "${REQ_REPO[@]}"
