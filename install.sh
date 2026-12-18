@@ -831,7 +831,9 @@ bare_console() {
     [[ ${CYKLER_INSTALLER:-0} != 1 ]] || return 1
     [[ -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} ]] || return 1
     [[ -t 0 && -t 1 ]] || return 1
-    [[ $(tty 2>/dev/null) == /dev/tty[0-9]* ]] || return 1
+    # the controlling terminal, not `tty`: bootstrap.sh hands this script /dev/tty as its
+    # input, and through that alias `tty` names /dev/tty rather than the console it is
+    [[ $(ps -o tty= -p $$ 2>/dev/null | tr -d ' ') == tty[0-9]* ]] || return 1
     command -v pacman >/dev/null || return 1
     [[ -f $SRC/installer.qml ]]
 }
