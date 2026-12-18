@@ -859,8 +859,12 @@ gui_session() {
 -- A session with nothing in it but the installer window; it ends when the window closes
 hl.config({
     misc = {
-        disable_hyprland_logo   = true,
-        force_default_wallpaper = 0,
+        disable_hyprland_logo    = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper  = 0,
+    },
+    general = {
+        border_size = 0,
     },
     ecosystem = {
         no_update_news  = true,
@@ -959,9 +963,14 @@ done
 # long build after it runs without anyone having to wait for a question.
 if can_ask && ! $ADDONS_NAMED && ! addon_wanted keybinds && hypr_is_stock && ! shell_autostarts; then
     echo
-    echo "This account still has Hyprland's stock config, so nothing starts the shell when you"
-    echo "log in and there are no Caelestia keybinds. The keybinds add-on sets both up (the stock"
-    echo "config is kept as a backup)."
+    if command -v Hyprland >/dev/null; then
+        echo "This account still has Hyprland's stock config, so nothing starts the shell when you"
+        echo "log in and there are no Caelestia keybinds. The keybinds add-on sets both up (the stock"
+        echo "config is kept as a backup)."
+    else
+        echo "Hyprland is not installed yet. The keybinds add-on installs it with the Caelestia"
+        echo "config, which starts the shell when you log in and has a key for each of its features."
+    fi
     confirm_yes "Install the Caelestia Hyprland config?" && addon_add keybinds
 fi
 
