@@ -3,9 +3,10 @@
 packages = ["caelestia-cli"]
 post_install = [
     "test -f ${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json || caelestia scheme set -n caelestia",
-    "caelestia shell -d >/dev/null",
+    # only inside a session: run from a tty or over ssh there is no display, and quickshell aborts
+    "[ -z \"$WAYLAND_DISPLAY\" ] || caelestia shell -d >/dev/null",
 ]
-post_update = ["caelestia shell -r -d >/dev/null"]
+post_update = ["[ -z \"$WAYLAND_DISPLAY\" ] || caelestia shell -r -d >/dev/null"]
 
 # --- Core components ---
 
