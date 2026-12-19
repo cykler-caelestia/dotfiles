@@ -414,17 +414,41 @@ fi
 # builds and diffs, which mean nothing to someone installing a shell (paru's review
 # menu is the same question), and --noconfirm because the yes above already covers it.
 # --useask lets the helper answer yes when a package it installs conflicts with one already
-# there: the stable quickshell from the repos and quickshell-git are the usual pair, and with
-# --noconfirm alone pacman answers no and the whole step stops. The swap happens when
-# quickshell-git is installed, at the end, not before its build, so an installer window drawn
-# by the stable quickshell keeps its files the whole time
+# there, but not every yay version does that with --noconfirm: the conflict prompt is still
+# answered no and the whole AUR step stops. The one pair that hits this here is the stable
+# quickshell from the repos and quickshell-git, so quickshell-git is taken out of the first
+# batch, and the stable quickshell is removed for it only after the rest is in. That way an
+# installer window drawn by the stable quickshell keeps its files while they build
 aur_quiet=(--noconfirm --useask)
 case $AUR_HELPER in
     yay) aur_quiet+=(--answerclean All --answerdiff None) ;;
     paru) aur_quiet+=(--skipreview) ;;
 esac
 if caelestia_ensure_build_tools; then
-    "$AUR_HELPER" -S --needed "${aur_quiet[@]}" "${AUR_PKGS[@]}"
+    AUR_REST=()
+    AUR_QUICKSHELL=()
+    for p in "${AUR_PKGS[@]}"; do
+        if [[ ${p##*/} == quickshell-git ]] && caelestia_pkg_installed quickshell; then
+            AUR_QUICKSHELL+=("$p")
+        else
+            AUR_REST+=("$p")
+        fi
+    done
+    if (( ${#AUR_REST[@]} )); then
+        "$AUR_HELPER" -S --needed "${aur_quiet[@]}" "${AUR_REST[@]}"
+    fi
+    if (( ${#AUR_QUICKSHELL[@]} )); then
+        echo
+        echo "==> The stable quickshell from the repos conflicts with quickshell-git,"
+        echo "    which the shell runs on. quickshell has to go first."
+        if confirm "Remove quickshell and install quickshell-git?"; then
+            sudo pacman -R --noconfirm quickshell
+            "$AUR_HELPER" -S --needed "${aur_quiet[@]}" "${AUR_QUICKSHELL[@]}"
+        else
+            echo "==> Skipped quickshell-git. The shell will not run until it is installed:"
+            echo "    sudo pacman -R quickshell && $AUR_HELPER -S quickshell-git"
+        fi
+    fi
 else
     echo "==> Without base-devel the AUR build cannot run. After installing it:"
     echo "    $AUR_HELPER -S --needed ${AUR_PKGS[*]}"
