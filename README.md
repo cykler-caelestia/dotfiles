@@ -80,9 +80,9 @@ questions is whether to send an anonymous install count; `--no-ping` skips it.
 
 **Fedora (45+)** uses the same commands. The installer enables the
 [`errornointernet/quickshell`](https://copr.fedorainfracloud.org/coprs/errornointernet/quickshell/) COPR for
-`quickshell-git` (Fedora's own `quickshell` is too old), and
-[`sdegler/hyprland`](https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/) only if you pick the colour
-picker or night light. Fedora doesn't package m3shapes, libcava, `caelestia-cli`, `gpu-screen-recorder` or
+`quickshell-git` (Fedora's own `quickshell` is too old). It also enables the
+[`sdegler/hyprland`](https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/) COPR and installs Hyprland
+with its portal packages. Fedora doesn't package m3shapes, libcava, `caelestia-cli`, `gpu-screen-recorder` or
 the Material Symbols font, so those are built from source: the libraries and recorder into `/usr`, the cli
 into a venv at `/opt/caelestia-cli` (linked as `/usr/local/bin/caelestia`), and the font into
 `/usr/local/share/fonts`. `caelestia install` skips package installs off Arch and only puts the configs in

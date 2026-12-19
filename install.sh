@@ -439,8 +439,8 @@ install_keybinds() {
     local hypr="$conf/hypr"
     local bak
 
-    if [[ $(caelestia_distro) == fedora ]]; then
-        echo "==> On Fedora, Hyprland comes from the hyprland COPR:"
+    if [[ $(caelestia_distro) == fedora ]] && ! command -v Hyprland >/dev/null; then
+        echo "==> Hyprland is not installed. On Fedora it comes from the hyprland COPR:"
         echo "    sudo dnf copr enable sdegler/hyprland"
         echo "    sudo dnf install hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk"
     fi
