@@ -439,8 +439,8 @@ install_keybinds() {
     local hypr="$conf/hypr"
     local bak
 
-    if [[ $(caelestia_distro) == fedora ]]; then
-        echo "==> On Fedora, Hyprland comes from the hyprland COPR:"
+    if [[ $(caelestia_distro) == fedora ]] && ! command -v Hyprland >/dev/null; then
+        echo "==> Hyprland is not installed. On Fedora it comes from the hyprland COPR:"
         echo "    sudo dnf copr enable sdegler/hyprland"
         echo "    sudo dnf install hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk"
     fi
@@ -953,12 +953,6 @@ cd "$SHELL_DIR"
 source "$SHELL_DIR/scripts/distro.sh"
 DISTRO=$(caelestia_distro)
 [[ -n $DISTRO ]] || { caelestia_unsupported_msg >&2; exit 1; }
-
-if [[ $DISTRO == fedora ]]; then
-    echo "==> Enabling ashbuk/Hyprland-Fedora COPR and installing Hyprland"
-    sudo dnf copr enable -y ashbuk/Hyprland-Fedora
-    sudo dnf install -y hyprland
-fi
 
 # This fork provides the same package, so the AUR version has to go first
 for pkg in caelestia-shell caelestia-shell-git; do

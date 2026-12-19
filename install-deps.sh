@@ -103,16 +103,18 @@ FEDORA_REQ_REPO=(
 # quickshell-git from the errornointernet/quickshell COPR: Fedora's own
 # quickshell is an older snapshot that leaves the shell blank
 FEDORA_COPRS=(errornointernet/quickshell)
-FEDORA_REQ_COPR=(quickshell-git)
-# Hyprland itself is not in Fedora's repos, so anyone running it already has
-# this COPR; it is only enabled here when a feature needs something from it
+# Hyprland is not in Fedora's repos either, so it and its portal come from
+# sdegler/hyprland on every install, not only when a feature needs something
+# from that COPR
 FEDORA_HYPR_COPR=sdegler/hyprland
+FEDORA_COPRS+=("$FEDORA_HYPR_COPR")
+FEDORA_REQ_COPR=(quickshell-git hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk)
 
 
 # --- Optional: one line per feature the shell can do without ------------------
 #
 # id|label|summary|repo packages|aur packages|fedora packages
-# Fedora packages marked copr: come from $FEDORA_HYPR_COPR, enabled on demand.
+# Fedora packages marked copr: come from $FEDORA_HYPR_COPR, enabled for every install.
 # Keep in step with the installer window, which builds its switches from
 # --list-features and hands the chosen ids back on --features.
 FEATURES=(
@@ -195,7 +197,6 @@ if [[ $DISTRO == fedora ]]; then
 
     F_PKGS=("${FEDORA_REQ_REPO[@]}" "${CAELESTIA_FEDORA_BUILD_DEPS[@]}")
     F_COPR_PKGS=("${FEDORA_REQ_COPR[@]}")
-    NEED_HYPR_COPR=false
     PICKED=()
     for f in "${FEATURES[@]}"; do
         id=$(feature_field "$f" 1)
@@ -204,7 +205,6 @@ if [[ $DISTRO == fedora ]]; then
         for p in $(feature_field "$f" 6); do
             if [[ $p == copr:* ]]; then
                 F_COPR_PKGS+=("${p#copr:}")
-                NEED_HYPR_COPR=true
             else
                 F_PKGS+=("$p")
             fi
@@ -212,7 +212,6 @@ if [[ $DISTRO == fedora ]]; then
     done
 
     COPRS=("${FEDORA_COPRS[@]}")
-    $NEED_HYPR_COPR && COPRS+=("$FEDORA_HYPR_COPR")
 
     echo "==> Required, from Fedora's repos. The shell cannot build or run"
     echo "    without these, so they are not optional:"
