@@ -220,7 +220,17 @@ ShellRoot {
         root.focused = -1;
         root.swap = next > root.step ? 1 : -1;
         root.step = next;
+        listFlick.contentY = 0;
         swapAnim.restart();
+    }
+
+    function continueInstall(): void {
+        if (root.running)
+            return;
+        if (root.step < root.lastStep)
+            root.goTo(root.step + 1);
+        else
+            root.install();
     }
 
 
@@ -463,9 +473,13 @@ ShellRoot {
     FloatingWindow {
         id: win
 
+        readonly property int screenHeight: win.screen ? win.screen.height : 1080
+        readonly property int maxHeight: Math.max(Theme.dp(420), win.screenHeight - Theme.dp(80))
+        readonly property int naturalHeight: header.implicitHeight + Theme.dp(6) + root.maxListHeight + Theme.dp(6) + Theme.dp(64) + Theme.dp(64)
+
         title: "Install cykler-caelestia"
-        implicitHeight: welcome.implicitHeight + Theme.dp(64)
-        implicitWidth: Math.min(side.width + Theme.dp(44) + Math.round((win.implicitHeight - Theme.dp(32) - sky.footHeight) * 16 / 9), (win.screen ? win.screen.width : 1920) - Theme.dp(80))
+        implicitHeight: Math.min(win.naturalHeight, win.maxHeight)
+        implicitWidth: Math.max(side.width + Theme.dp(44), Math.min(side.width + Theme.dp(44) + Math.round((win.implicitHeight - Theme.dp(32) - sky.footHeight) * 16 / 9), (win.screen ? win.screen.width : 1920) - Theme.dp(80)))
         // one size: Hyprland floats a window that cannot be resized
         minimumSize: Qt.size(win.implicitWidth, win.implicitHeight)
         maximumSize: Qt.size(win.implicitWidth, win.implicitHeight)
@@ -524,6 +538,9 @@ ShellRoot {
                 else
                     Qt.quit();
             }
+            Keys.onReturnPressed: root.continueInstall()
+            Keys.onEnterPressed: root.continueInstall()
+            Keys.onSpacePressed: root.continueInstall()
 
             // a taste of the shell: the whole window goes light or dark
             IconButton {
@@ -537,14 +554,11 @@ ShellRoot {
             }
 
             // the choices, until Install
-            Column {
+            Item {
                 id: welcome
 
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
+                anchors.fill: parent
                 anchors.margins: Theme.dp(32)
-                spacing: Theme.dp(6)
                 opacity: root.running ? 0 : 1
                 visible: opacity > 0
                 enabled: !root.running
@@ -555,57 +569,82 @@ ShellRoot {
                     }
                 }
 
-                Row {
-                    spacing: Theme.dp(14)
+                Column {
+                    id: header
 
-                    Logo {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.dp(46)
-                        height: Theme.dp(46)
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    spacing: Theme.dp(6)
+
+                    Row {
+                        spacing: Theme.dp(14)
+
+                        Logo {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.dp(46)
+                            height: Theme.dp(46)
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "cykler-caelestia"
+                            color: Theme.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontHeadlineLg
+                            font.variableAxes: Theme.axes(Theme.fontHeadlineLg, 560, 0)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    Item {
+                        width: 1
+                        height: Theme.dp(4)
                     }
 
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "cykler-caelestia"
-                        color: Theme.text
+                        width: parent.width
+                        // only a real warning earns room here now; the rows and the
+                        // sky say what the install puts on without being told
+                        text: root.conflict !== "" ? root.conflict + " is installed and provides the same shell. The installer removes it first, and asks before it does." : ""
+                        visible: text !== ""
+                        color: Theme.error
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontHeadlineLg
-                        font.variableAxes: Theme.axes(Theme.fontHeadlineLg, 560, 0)
-                        font.weight: Font.DemiBold
+                        font.pixelSize: Theme.fontBodyMd
+                        lineHeight: 1.35
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Item {
+                        width: 1
+                        height: Theme.dp(8)
                     }
                 }
 
-                Item {
-                    width: 1
-                    height: Theme.dp(4)
-                }
+                Flickable {
+                    id: listFlick
 
-                Text {
-                    width: parent.width
-                    // only a real warning earns room here now; the rows and the
-                    // sky say what the install puts on without being told
-                    text: root.conflict !== "" ? root.conflict + " is installed and provides the same shell. The installer removes it first, and asks before it does." : ""
-                    visible: text !== ""
-                    color: Theme.error
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBodyMd
-                    lineHeight: 1.35
-                    wrapMode: Text.WordWrap
-                }
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: header.bottom
+                    anchors.topMargin: Theme.dp(6)
+                    anchors.bottom: footer.top
+                    anchors.bottomMargin: Theme.dp(6)
+                    contentWidth: width
+                    contentHeight: rowsColumn.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
-                Item {
-                    width: 1
-                    height: Theme.dp(8)
-                }
+                    Column {
+                        id: rowsColumn
 
-                Column {
-                    width: parent.width
-                    // tight enough that the rows read as one group, not five tiles
-                    spacing: root.rowGap
-                    opacity: 1 - Math.abs(root.swap)
-                    transform: Translate {
-                        x: root.swap * Theme.dp(30)
-                    }
+                        width: listFlick.width
+                        // tight enough that the rows read as one group, not five tiles
+                        spacing: root.rowGap
+                        opacity: 1 - Math.abs(root.swap)
+                        transform: Translate {
+                            x: root.swap * Theme.dp(30)
+                        }
 
                 Repeater {
                     model: root.stepChoices
@@ -732,16 +771,14 @@ ShellRoot {
                     }
                 }
                 }
-
-                // the shorter step is padded out to the taller one, so the buttons
-                // stay put and the window keeps the one size it is allowed
-                Item {
-                    width: 1
-                    height: Math.max(0, root.maxListHeight - root.listHeight(root.stepChoices.length))
                 }
 
                 Item {
-                    width: parent.width
+                    id: footer
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
                     height: Theme.dp(64)
 
                     // The one-time install count, at the end where Install is. Ticked by default;
@@ -813,12 +850,7 @@ ShellRoot {
                             text: root.step < root.lastStep ? "Next" : "Install"
                             variant: "filled"
                             icon: root.step < root.lastStep ? "arrow_forward" : "download"
-                            onClicked: {
-                                if (root.step < root.lastStep)
-                                    root.goTo(root.step + 1);
-                                else
-                                    root.install();
-                            }
+                            onClicked: root.continueInstall()
                         }
                     }
                 }
