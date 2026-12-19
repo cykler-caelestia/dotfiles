@@ -796,25 +796,35 @@ if [[ ${CYKLER_INSTALLER:-0} == 1 ]]; then
     WITH_GUI=0
 fi
 
-# Fedora does not ship quickshell-git, and its own quickshell is too old for the
-# shell. The window is drawn with qs too, so when the window is what this run
-# wants and it could open here, quickshell-git goes in from its COPR first.
-# Anything else leaves it to install-deps.sh, which installs the same package.
-fedora_qs_for_window() {
+# What the window needs on Fedora before it opens, which Arch's gui_session puts in for its
+# own session. Fedora does not ship quickshell-git, and its own quickshell is too old for the
+# shell, so the window's qs comes from the COPR install-deps.sh uses. The window's icons are
+# drawn in Material Symbols Rounded, which Fedora does not package either: without it every
+# icon shows as its name in text until the dependency step fetches it, after the window is
+# already up. Fetched here with the shell's own helper, into the same place, so that step
+# finds it already there and skips it.
+fedora_window_deps() {
     command -v dnf >/dev/null || return 1
-    command -v qs >/dev/null && return 0
-    [[ -n "${WAYLAND_DISPLAY:-}" && -t 1 && -f "$SRC/installer.qml" ]] || return 1
-    echo "==> Installing quickshell-git from the errornointernet/quickshell COPR, so the installer window can open"
-    sudo dnf install -y 'dnf-command(copr)' || return 1
-    sudo dnf copr enable -y errornointernet/quickshell || return 1
-    sudo dnf install -y --allowerasing quickshell-git
+    if ! command -v qs >/dev/null; then
+        echo "==> Installing quickshell-git from the errornointernet/quickshell COPR, so the installer window can open"
+        sudo dnf install -y 'dnf-command(copr)' || return 1
+        sudo dnf copr enable -y errornointernet/quickshell || return 1
+        sudo dnf install -y --allowerasing quickshell-git || return 1
+    fi
+    ensure_shell
+    # shellcheck source=/dev/null
+    source "$SHELL_DIR/scripts/fedora-build.sh" || return 1
+    if ! caelestia_fedora_symbols_installed; then
+        caelestia_fedora_fetch_symbols ||
+            echo "==> Could not fetch the icon font; the window's icons show as text until the dependency step installs it."
+    fi
 }
 
 # The window is only worth offering where one can actually open: a Wayland
-# session, a terminal, and installer.qml. Where it can, Fedora's quickshell is
-# put in first. --terminal skips all of this.
+# session, a terminal, and installer.qml. Where it can, what Fedora needs to draw
+# it is put in first. --terminal skips all of this.
 if [[ $WITH_GUI != 0 && -n "${WAYLAND_DISPLAY:-}" && -t 1 && -f "$SRC/installer.qml" ]]; then
-    fedora_qs_for_window || true
+    fedora_window_deps || true
 fi
 
 if [[ -z "$WITH_GUI" ]]; then
