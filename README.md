@@ -57,9 +57,10 @@ The installer has a window and a terminal version, and it asks the same question
 
 The window is drawn by `quickshell`. On a fresh Arch install with no desktop yet, run from the text
 console, the installer offers to put in Hyprland and quickshell and start a bare session with only the
-window in it (`--gui` does this without asking); the session ends when the window closes. Over ssh, or
-on Fedora, a first install runs in the terminal and says so. Once the shell is in, `./install.sh --gui`
-opens the window for add-ons, the login theme and rebuilds.
+window in it (`--gui` does this without asking); the session ends when the window closes. On Fedora,
+the installer first puts in `quickshell-git` from the `errornointernet/quickshell` COPR, then opens the
+window. Over ssh, or with no Wayland session, a first install runs in the terminal and says so. Once
+the shell is in, `./install.sh --gui` opens the window for add-ons, the login theme and rebuilds.
 
 | Flag | What it does |
 |---|---|

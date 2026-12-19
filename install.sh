@@ -796,10 +796,29 @@ if [[ ${CYKLER_INSTALLER:-0} == 1 ]]; then
     WITH_GUI=0
 fi
 
+# Fedora does not ship quickshell-git, and its own quickshell is too old for the
+# shell. The window is drawn with qs too, so when the window is what this run
+# wants and it could open here, quickshell-git goes in from its COPR first.
+# Anything else leaves it to install-deps.sh, which installs the same package.
+fedora_qs_for_window() {
+    command -v dnf >/dev/null || return 1
+    command -v qs >/dev/null && return 0
+    [[ -n "${WAYLAND_DISPLAY:-}" && -t 1 && -f "$SRC/installer.qml" ]] || return 1
+    echo "==> Installing quickshell-git from the errornointernet/quickshell COPR, so the installer window can open"
+    sudo dnf install -y 'dnf-command(copr)' || return 1
+    sudo dnf copr enable -y errornointernet/quickshell || return 1
+    sudo dnf install -y --allowerasing quickshell-git
+}
+
+# The window is only worth offering where one can actually open: a Wayland
+# session, a terminal, and installer.qml. Where it can, Fedora's quickshell is
+# put in first. --terminal skips all of this.
+if [[ $WITH_GUI != 0 && -n "${WAYLAND_DISPLAY:-}" && -t 1 && -f "$SRC/installer.qml" ]]; then
+    fedora_qs_for_window || true
+fi
+
 if [[ -z "$WITH_GUI" ]]; then
     WITH_GUI=0
-    # a window is only worth offering where one can actually open, and where the
-    # shell's own runtime is already installed to draw it
     if [[ -n "${WAYLAND_DISPLAY:-}" && -t 1 && -f "$SRC/installer.qml" ]] && command -v qs >/dev/null; then
         WITH_GUI=1
     fi
