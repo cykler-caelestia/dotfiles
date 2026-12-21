@@ -6,7 +6,7 @@ Reads the live scheme at $XDG_STATE_HOME/caelestia/scheme.json (defaults to
 into every registered vault at <vault>/.obsidian/themes/cykler-caelestia/,
 then selects it in appearance.json. It supersedes the old `caelestia` colour
 snippet, which gets disabled. Safe to re-run; follows the wallpaper via the
-caelestia theme.postHook in ~/.config/caelestia/cli.json.
+caelestia theme.postHook in ~/.config/caelestia/config.json.
 """
 
 import colorsys

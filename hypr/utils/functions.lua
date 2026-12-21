@@ -211,7 +211,14 @@ end
 local function load_toggle_config()
     local config = default_config()
 
-    local user_file = io.open(config_dir .. "/caelestia/cli.json", "r") -- CLI config
+    -- The CLI's config. Its settings used to be in cli.json, which an update copies into
+    -- config.json; until that has happened, an account with only cli.json keeps its toggles
+    local config_file = config_dir .. "/caelestia/config.json"
+    local user_file = io.open(config_file, "r")
+    if not user_file then
+        config_file = config_dir .. "/caelestia/cli.json"
+        user_file = io.open(config_file, "r")
+    end
     if not user_file then
         return config
     end
@@ -223,11 +230,11 @@ local function load_toggle_config()
     if recognized and type(conf_or_error) == "table" then
         merge(config, conf_or_error.toggles or {})
     else
-        -- Invalid cli.json: notify and fall back to defaults.
+        -- Invalid config: notify and fall back to defaults.
         -- conf_or_error holds the parse error (string) or a non-table value on success.
         local reason = recognized and "Expected a JSON object" or tostring(conf_or_error):gsub("^.-:%d+: ", "")
-        hl.exec_cmd("caelestia shell toaster error " ..
-            shell_join({ "Failed to parse CLI config", reason }) .. " error")
+        hl.exec_cmd("caelestia shell ipc toaster error " ..
+            shell_join({ "Failed to parse " .. config_file:match("[^/]+$"), reason }) .. " error")
     end
 
     return config

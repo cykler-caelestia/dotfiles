@@ -1,165 +1,90 @@
-# The shell is not here: install.sh builds it from cykler-caelestia/shell, which installs the same
-# files as the AUR caelestia-shell package and would conflict with it.
-packages = ["caelestia-cli"]
+version = 1
+
+# Neither the shell nor the cli is here. install.sh builds the shell from cykler-caelestia/shell,
+# which installs the same files as the AUR caelestia-shell package and would conflict with it, and
+# install-deps.sh builds caelestia-lib and the cli from cykler-caelestia/lib and cykler-caelestia/cli,
+# which the AUR caelestia-lib and caelestia-cli packages (upstream's builds) would conflict with too.
+packages = []
+
+# Hooks run with sh -c, from the dots checkout, with $CAELESTIA_DOTS pointing at it. A hook that
+# fails is reported but does not stop the rest.
+[hooks]
+# Settings the old cli read from ~/.config/caelestia/cli.json now live in config.json. Copied
+# across before anything else runs, so the hooks below already see them; keys config.json has
+# already are left alone, and it only ever does this once
+pre_install = ["python3 $CAELESTIA_DOTS/scripts/migrate-cli-json.py"]
+pre_update = ["python3 $CAELESTIA_DOTS/scripts/migrate-cli-json.py"]
 post_install = [
     "test -f ${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json || caelestia scheme set -n caelestia",
     # only inside a session: run from a tty or over ssh there is no display, and quickshell aborts
-    "[ -z \"$WAYLAND_DISPLAY\" ] || caelestia shell -d >/dev/null",
+    "[ -z \"$WAYLAND_DISPLAY\" ] || caelestia shell start -d >/dev/null",
 ]
-post_update = ["[ -z \"$WAYLAND_DISPLAY\" ] || caelestia shell -r -d >/dev/null"]
+post_update = ["[ -z \"$WAYLAND_DISPLAY\" ] || caelestia shell restart -d >/dev/null"]
+
+# --- AUR helper ---
+# Exactly one, which caelestia builds itself when it is missing (on Arch only; elsewhere there are
+# no package steps). paru is what the old cli defaulted to; install.sh picks yay instead when that
+# is the one already installed, so a second helper is not built next to it.
+
+[[groups]]
+name = "aur_helper"
+label = "AUR helper"
+default = ["paru"]
+min = 1
+max = 1
+
+[[groups.members]]
+name = "paru"
+packages = ["paru"]
+
+[[groups.members]]
+name = "yay"
+packages = ["yay"]
 
 # --- Core components ---
+# On unless switched off. None of these groups asks for a minimum: each component is a choice of
+# its own, as it was when they were flat components with default = true.
 
-[[components]]
+[[groups]]
+name = "desktop"
+label = "Desktop"
+default = ["hypr", "auth", "network", "bluetooth", "pipewire", "clipboard", "fonts", "tools"]
+
+[[groups.members]]
 name = "hypr"
-default = true
 packages = [
     "hyprland",
     "xdg-desktop-portal-hyprland",
     "xdg-desktop-portal-gtk",
     "ttf-jetbrains-mono-nerd",
 ]
-post_install = [
+hooks.post_install = [
     "mkdir -p ${XDG_CONFIG_HOME:-$HOME/.config}/caelestia",
-    "hyprctl reload >/dev/null"
+    "hyprctl reload >/dev/null",
 ]
-post_update = [
+hooks.post_update = [
     "mkdir -p ${XDG_CONFIG_HOME:-$HOME/.config}/caelestia",
-    "hyprctl reload >/dev/null"
+    "hyprctl reload >/dev/null",
 ]
-[[components.entries]]
+[[groups.members.entries]]
 src = "hypr"
 dest = "$XDG_CONFIG_HOME/hypr"
 
-[[components]]
-name = "fish"
-default = true
-packages = ["fish", "eza", "zoxide", "direnv"]
-post_install = [
-    "mkdir -p ${XDG_CONFIG_HOME:-$HOME/.config}/caelestia",
-    "touch ${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/user-config.fish",
-]
-[[components.entries]]
-src = "fish"
-dest = "$XDG_CONFIG_HOME/fish"
-
-[[components]]
-name = "foot"
-default = true
-packages = ["foot", "fish", "ttf-jetbrains-mono-nerd"]
-[[components.entries]]
-src = "foot"
-dest = "$XDG_CONFIG_HOME/foot"
-
-[[components]]
-name = "fastfetch"
-default = true
-packages = ["fastfetch"]
-post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/render.py >/dev/null || true"]
-post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/render.py >/dev/null || true"]
-[[components.entries]]
-src = "fastfetch"
-dest = "$XDG_CONFIG_HOME/fastfetch"
-
-[[components]]
-name = "btop"
-default = true
-packages = ["btop"]
-post_install = ["killall -USR2 btop 2>/dev/null || true"]
-post_update = ["killall -USR2 btop 2>/dev/null || true"]
-[[components.entries]]
-src = "btop"
-dest = "$XDG_CONFIG_HOME/btop"
-
-[[components]]
-name = "micro"
-default = true
-packages = ["micro"]
-[[components.entries]]
-src = "micro"
-dest = "$XDG_CONFIG_HOME/micro"
-
-[[components]]
-name = "thunar"
-default = true
-packages = ["thunar"]
-[[components.entries]]
-src = "thunar"
-dest = "$XDG_CONFIG_HOME/Thunar"
-
-[[components]]
-name = "theme-hooks"
-default = true
-post_install = ["python3 $CAELESTIA_DOTS/theme-hooks/add-to-cli.py"]
-post_update = ["python3 $CAELESTIA_DOTS/theme-hooks/add-to-cli.py"]
-[[components.entries]]
-src = "theme-hooks/theme-hooks.sh"
-dest = "$XDG_CONFIG_HOME/caelestia/theme-hooks.sh"
-
-[[components]]
-name = "browsers"
-default = true
-post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/browsers/render.py >/dev/null || true"]
-post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/browsers/render.py >/dev/null || true"]
-[[components.entries]]
-src = "browsers"
-dest = "$XDG_CONFIG_HOME/browsers"
-
-[[components]]
-name = "starship"
-default = true
-packages = ["starship"]
-[[components.entries]]
-src = "starship.toml"
-dest = "$XDG_CONFIG_HOME/starship.toml"
-
-[[components]]
-name = "firefox"
-default = true
-packages = ["firefox", "local:packages/caelestia-firefox-theme"]
-post_package = ["bash $CAELESTIA_DOTS/firefox/init_firefox.sh"]
-[[components.entries]]
-src = "firefox/userChrome.css"
-dest = "$HOME/.mozilla/firefox/*.default*/chrome/userChrome.css"
-[[components.entries]]
-src = "firefox/user.js"
-dest = "$HOME/.mozilla/firefox/*.default*/user.js"
-
-[[components]]
-name = "gtk"
-default = true
-packages = ["adw-gtk-theme", "papirus-icon-theme", "papirus-folders"]
-
-[[components]]
-name = "qt"
-default = true
-packages = [
-    "qtengine",
-    "frameworkintegration", # Darkly has this as a dep but is missing it from its PKGBUILD
-    "darkly-bin",
-    "papirus-icon-theme",
-    "papirus-folders",
-]
-
-[[components]]
+[[groups.members]]
 name = "auth"
-default = true
 # The shell is the polkit agent
 packages = ["gnome-keyring"]
 
-[[components]]
+[[groups.members]]
 name = "network"
-default = true
 packages = ["networkmanager"]
 
-[[components]]
+[[groups.members]]
 name = "bluetooth"
-default = true
 packages = ["bluez", "bluez-utils"]
 
-[[components]]
+[[groups.members]]
 name = "pipewire"
-default = true
 packages = [
     "pipewire",
     "pipewire-pulse",
@@ -170,19 +95,16 @@ packages = [
     "pwvucontrol",
 ]
 
-[[components]]
+[[groups.members]]
 name = "clipboard"
-default = true
 packages = ["wl-clipboard", "cliphist"]
 
-[[components]]
+[[groups.members]]
 name = "fonts"
-default = true
 packages = ["noto-fonts", "noto-fonts-cjk", "noto-fonts-emoji"]
 
-[[components]]
+[[groups.members]]
 name = "tools"
-default = true
 packages = [
     "curl",
     "git",
@@ -195,104 +117,227 @@ packages = [
     "hyprpicker",
     "xdg-user-dirs",
 ]
-post_install = ["xdg-user-dirs-update"]
+hooks.post_install = ["xdg-user-dirs-update"]
 
+[[groups]]
+name = "terminal"
+label = "Terminal"
+default = ["fish", "foot", "starship", "fastfetch", "btop", "micro"]
+
+[[groups.members]]
+name = "fish"
+packages = ["fish", "eza", "zoxide", "direnv"]
+hooks.post_install = [
+    "mkdir -p ${XDG_CONFIG_HOME:-$HOME/.config}/caelestia",
+    "touch ${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/user-config.fish",
+]
+[[groups.members.entries]]
+src = "fish"
+dest = "$XDG_CONFIG_HOME/fish"
+
+[[groups.members]]
+name = "foot"
+packages = ["foot", "fish", "ttf-jetbrains-mono-nerd"]
+[[groups.members.entries]]
+src = "foot"
+dest = "$XDG_CONFIG_HOME/foot"
+
+[[groups.members]]
+name = "starship"
+packages = ["starship"]
+[[groups.members.entries]]
+src = "starship.toml"
+dest = "$XDG_CONFIG_HOME/starship.toml"
+
+[[groups.members]]
+name = "fastfetch"
+packages = ["fastfetch"]
+hooks.post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/render.py >/dev/null || true"]
+hooks.post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/render.py >/dev/null || true"]
+[[groups.members.entries]]
+src = "fastfetch"
+dest = "$XDG_CONFIG_HOME/fastfetch"
+
+[[groups.members]]
+name = "btop"
+packages = ["btop"]
+hooks.post_install = ["killall -USR2 btop 2>/dev/null || true"]
+hooks.post_update = ["killall -USR2 btop 2>/dev/null || true"]
+[[groups.members.entries]]
+src = "btop"
+dest = "$XDG_CONFIG_HOME/btop"
+
+[[groups.members]]
+name = "micro"
+packages = ["micro"]
+[[groups.members.entries]]
+src = "micro"
+dest = "$XDG_CONFIG_HOME/micro"
+
+[[groups]]
+name = "apps"
+label = "Apps"
+default = ["firefox", "thunar"]
+
+[[groups.members]]
+name = "firefox"
+packages = ["firefox", "local:packages/caelestia-firefox-theme"]
+# Makes a profile for the entries below to land in. Runs after every package step now, not only on
+# install, which changes nothing once a profile is there
+hooks.post_packages = ["bash $CAELESTIA_DOTS/firefox/init_firefox.sh"]
+[[groups.members.entries]]
+src = "firefox/userChrome.css"
+dest = "$HOME/.mozilla/firefox/*.default*/chrome/userChrome.css"
+[[groups.members.entries]]
+src = "firefox/user.js"
+dest = "$HOME/.mozilla/firefox/*.default*/user.js"
+
+[[groups.members]]
+name = "thunar"
+packages = ["thunar"]
+[[groups.members.entries]]
+src = "thunar"
+dest = "$XDG_CONFIG_HOME/Thunar"
+
+[[groups]]
+name = "themes"
+label = "Themes"
+default = ["gtk", "qt", "theme-hooks", "browsers"]
+
+[[groups.members]]
+name = "gtk"
+packages = ["adw-gtk-theme", "papirus-icon-theme", "papirus-folders"]
+
+[[groups.members]]
+name = "qt"
+packages = [
+    "qtengine",
+    "frameworkintegration", # Darkly has this as a dep but is missing it from its PKGBUILD
+    "darkly-bin",
+    "papirus-icon-theme",
+    "papirus-folders",
+]
+
+[[groups.members]]
+name = "theme-hooks"
+hooks.post_install = ["python3 $CAELESTIA_DOTS/theme-hooks/add-to-config.py"]
+hooks.post_update = ["python3 $CAELESTIA_DOTS/theme-hooks/add-to-config.py"]
+[[groups.members.entries]]
+src = "theme-hooks/theme-hooks.sh"
+dest = "$XDG_CONFIG_HOME/caelestia/theme-hooks.sh"
+
+[[groups.members]]
+name = "browsers"
+hooks.post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/browsers/render.py >/dev/null || true"]
+hooks.post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/browsers/render.py >/dev/null || true"]
+[[groups.members.entries]]
+src = "browsers"
+dest = "$XDG_CONFIG_HOME/browsers"
 
 # --- Optional components ---
+# Off unless picked, and any number of them can be.
 
-[[components]]
-name = "spotify"
-packages = ["spotify", "spicetify-cli", "spicetify-marketplace-bin"]
-post_install = [
-    "spicetify config current_theme caelestia color_scheme caelestia custom_apps marketplace",
-    "spicetify apply",
-]
-[[components.entries]]
-src = "spicetify"
-dest = "$XDG_CONFIG_HOME/spicetify"
+[[groups]]
+name = "editors"
+label = "Editors"
 
-[[components]]
+[[groups.members]]
 name = "vscodium"
 packages = ["vscodium-bin", "vscodium-bin-marketplace"]
-post_install = [
+hooks.post_install = [
     "codium --install-extension $CAELESTIA_DOTS/vscode/caelestia-vscode-integration/caelestia-vscode-integration-*.vsix",
 ]
-[[components.entries]]
+[[groups.members.entries]]
 src = "vscode/settings.json"
 dest = "$XDG_CONFIG_HOME/VSCodium/User/settings.json"
-[[components.entries]]
+[[groups.members.entries]]
 src = "vscode/keybindings.json"
 dest = "$XDG_CONFIG_HOME/VSCodium/User/keybindings.json"
-[[components.entries]]
+[[groups.members.entries]]
 src = "vscode/flags.conf"
 dest = "$XDG_CONFIG_HOME/codium-flags.conf"
 
-[[components]]
+[[groups.members]]
 name = "vscode"
 packages = ["code"]
-post_install = [
+hooks.post_install = [
     "code --install-extension $CAELESTIA_DOTS/vscode/caelestia-vscode-integration/caelestia-vscode-integration-*.vsix",
 ]
-[[components.entries]]
+[[groups.members.entries]]
 src = "vscode/settings.json"
 dest = "$XDG_CONFIG_HOME/Code/User/settings.json"
-[[components.entries]]
+[[groups.members.entries]]
 src = "vscode/keybindings.json"
 dest = "$XDG_CONFIG_HOME/Code/User/keybindings.json"
-[[components.entries]]
+[[groups.members.entries]]
 src = "vscode/flags.conf"
 dest = "$XDG_CONFIG_HOME/code-flags.conf"
 
-[[components]]
+[[groups.members]]
 name = "zed"
 packages = ["zed"]
-[[components.entries]]
+[[groups.members.entries]]
 src = "zed"
 dest = "$XDG_CONFIG_HOME/zed"
 
-[[components]]
+[[groups.members]]
 name = "nvim"
 packages = ["neovim"]
-[[components.entries]]
+[[groups.members.entries]]
 src = "nvim/colors/caelestia.lua"
 dest = "$XDG_CONFIG_HOME/nvim/colors/caelestia.lua"
-[[components.entries]]
+[[groups.members.entries]]
 src = "nvim/lua/plugins/caelestia.lua"
 dest = "$XDG_CONFIG_HOME/nvim/lua/plugins/caelestia.lua"
 
-[[components]]
+[[groups]]
+name = "extras"
+label = "Extras"
+
+[[groups.members]]
+name = "spotify"
+packages = ["spotify", "spicetify-cli", "spicetify-marketplace-bin"]
+hooks.post_install = [
+    "spicetify config current_theme caelestia color_scheme caelestia custom_apps marketplace",
+    "spicetify apply",
+]
+[[groups.members.entries]]
+src = "spicetify"
+dest = "$XDG_CONFIG_HOME/spicetify"
+
+[[groups.members]]
 name = "discord"
 packages = ["equibop-bin"]
 
-[[components]]
+[[groups.members]]
 name = "todoist"
 packages = ["todoist-appimage"]
 
-[[components]]
+[[groups.members]]
 name = "uwsm"
 packages = ["uwsm"]
-[[components.entries]]
+[[groups.members.entries]]
 src = "uwsm"
 dest = "$XDG_CONFIG_HOME/uwsm"
 
-[[components]]
+[[groups.members]]
 name = "zen"
 packages = ["zen-browser-bin"]
 
-[[components]]
+[[groups.members]]
 name = "obsidian"
 packages = ["obsidian"]
-post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/render.py >/dev/null || true"]
-post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/render.py >/dev/null || true"]
-[[components.entries]]
+hooks.post_install = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/render.py >/dev/null || true"]
+hooks.post_update = ["python3 ${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/render.py >/dev/null || true"]
+[[groups.members.entries]]
 src = "obsidian/render.py"
 dest = "$XDG_CONFIG_HOME/obsidian/render.py"
 
-[[components]]
+[[groups.members]]
 name = "youtube-music"
 packages = ["youtube-music-bin"]
-post_install = ["python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/YouTube Music/themes/render.py\" >/dev/null || true"]
-post_update = ["python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/YouTube Music/themes/render.py\" >/dev/null || true"]
-[[components.entries]]
+hooks.post_install = ["python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/YouTube Music/themes/render.py\" >/dev/null || true"]
+hooks.post_update = ["python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/YouTube Music/themes/render.py\" >/dev/null || true"]
+[[groups.members.entries]]
 src = "youtube-music/themes/render.py"
 dest = "$XDG_CONFIG_HOME/YouTube Music/themes/render.py"

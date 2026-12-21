@@ -3,7 +3,7 @@
 
     // Rendered into config.jsonc by render.py using the live Caelestia scheme.
     // Edit THIS file, then run: python3 ~/.config/fastfetch/render.py
-    // (Caelestia also runs it automatically via theme.postHook in cli.json)
+    // (Caelestia also runs it automatically via theme.postHook in config.json)
 
     "logo": {
         "type": "data",
