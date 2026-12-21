@@ -371,7 +371,7 @@ ShellRoot {
             return;
         }
         if (start)
-            Quickshell.execDetached(["caelestia", "shell", "-d"]);
+            Quickshell.execDetached(["caelestia", "shell", "start", "-d"]);
         Qt.quit();
     }
 

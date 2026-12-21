@@ -80,13 +80,13 @@ create_bind(vars.kbReadText, hl.dsp.global("caelestia:ocr"))
 
 -- Restore lock
 create_bind(vars.kbRestoreLock, function()
-    hl.dispatch(hl.dsp.exec_cmd("caelestia shell -d"))
+    hl.dispatch(hl.dsp.exec_cmd("caelestia shell start -d"))
     hl.dispatch(hl.dsp.global("caelestia:lock"))
 end, locked)
 
 -- Kill/restart
-create_bind("CTRL + SUPER + SHIFT + R", hl.dsp.exec_cmd("caelestia shell -k"), release)
-create_bind("CTRL + SUPER + ALT + R", hl.dsp.exec_cmd("caelestia shell -r -d"), release)
+create_bind("CTRL + SUPER + SHIFT + R", hl.dsp.exec_cmd("caelestia shell stop"), release)
+create_bind("CTRL + SUPER + ALT + R", hl.dsp.exec_cmd("caelestia shell restart -d"), release)
 
 for i = 1, 10 do
     local key = i % 10 -- 10 maps to key 0
@@ -176,9 +176,9 @@ create_bind(vars.kbAudioSettings, hl.dsp.exec_cmd(vars.audioSettings))
 create_bind(vars.kbScreenshot, hl.dsp.exec_cmd("caelestia screenshot"), locked)
 create_bind(vars.kbScreenshotFreeze, hl.dsp.global("caelestia:screenshotFreeze"))
 create_bind(vars.kbScreenshotRegion, hl.dsp.global("caelestia:screenshot"))
-create_bind(vars.kbRecord, hl.dsp.exec_cmd("caelestia record"))
-create_bind(vars.kbRecordSound, hl.dsp.exec_cmd("caelestia record -s"))
-create_bind(vars.kbRecordRegion, hl.dsp.exec_cmd("caelestia record -r"))
+create_bind(vars.kbRecord, hl.dsp.exec_cmd("caelestia record toggle screen"))
+create_bind(vars.kbRecordSound, hl.dsp.exec_cmd("caelestia record toggle screen -s"))
+create_bind(vars.kbRecordRegion, hl.dsp.exec_cmd("caelestia record toggle region"))
 create_bind(vars.kbColorPicker, hl.dsp.exec_cmd("hyprpicker -a"))
 
 -- Brightness
@@ -215,7 +215,7 @@ create_bind(vars.kbSleep, hl.dsp.exec_cmd(vars.sleepGestureCmd), locked)
 
 -- Clipboard and emoji picker
 create_bind(vars.kbClipboard, hl.dsp.global("caelestia:clipboard"))
-create_bind(vars.kbClipboardDel, hl.dsp.exec_cmd("pkill fuzzel || caelestia clipboard -d"))
+create_bind(vars.kbClipboardDel, hl.dsp.exec_cmd("pkill fuzzel || caelestia clipboard delete"))
 create_bind(vars.kbEmoji, hl.dsp.global("caelestia:emoji"))
 create_bind(
     vars.kbClipboardPasteLatest,

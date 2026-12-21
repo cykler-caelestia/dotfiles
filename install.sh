@@ -1287,10 +1287,10 @@ fi
 
 echo
 if shell_autostarts; then
-    echo "Done. Log out and back in to start the shell, or start it now with: caelestia shell -d"
+    echo "Done. Log out and back in to start the shell, or start it now with: caelestia shell start -d"
 else
-    echo "Done. Start the shell with: caelestia shell -d"
+    echo "Done. Start the shell with: caelestia shell start -d"
     echo "Nothing starts it at login yet. Add this to your Hyprland config to do that:"
-    echo "    hl.on(\"hyprland.start\", function() hl.exec_cmd(\"caelestia shell -d\") end)"
+    echo "    hl.on(\"hyprland.start\", function() hl.exec_cmd(\"caelestia shell start -d\") end)"
     echo "or rerun the installer with --with keybinds for these dotfiles."
 fi

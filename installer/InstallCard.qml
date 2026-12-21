@@ -248,15 +248,15 @@ Item {
             Repeater {
                 model: [
                     {
-                        "cmd": "caelestia shell -d",
+                        "cmd": "caelestia shell start -d",
                         "what": "start it detached"
                     },
                     {
-                        "cmd": "caelestia shell -r",
+                        "cmd": "caelestia shell restart",
                         "what": "restart it after a change"
                     },
                     {
-                        "cmd": "caelestia shell -l",
+                        "cmd": "caelestia shell log",
                         "what": "print its log"
                     },
                     {
@@ -277,8 +277,9 @@ Item {
                     width: parent.width
                     spacing: Theme.dp(8)
 
+                    // wide enough for the longest command at this size, so none of them is cut short
                     Text {
-                        width: Theme.dp(150)
+                        width: Theme.dp(180)
                         text: hint.modelData.cmd
                         color: Theme.accent
                         font.family: Theme.fontMono
