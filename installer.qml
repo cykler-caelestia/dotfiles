@@ -25,7 +25,7 @@ ShellRoot {
         "required": true,
         "icon": "deployed_code",
         "label": "Packages outside the repos",
-        "sub": "quickshell-git, caelestia-cli and the icon font (AUR, or COPR and source builds on Fedora)",
+        "sub": "quickshell-git and the icon font (AUR, or COPR and source builds on Fedora), and caelestia-lib and the cli from source",
         "why": "Required \u2014 quickshell is what the shell runs on"
     }, {
         "required": true,

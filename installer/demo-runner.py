@@ -24,7 +24,7 @@ USER = os.environ.get("USER", "user")
 HOME = os.path.expanduser("~")
 
 PACKAGES = [
-    ("quickshell-git", "0.2.1.r412.g7e1c0d2-1"), ("caelestia-cli", "1.4.2-1"), ("qt6-declarative", "6.10.1-1"),
+    ("quickshell-git", "0.2.1.r412.g7e1c0d2-1"), ("ftxui", "7.0.3-1"), ("qt6-declarative", "6.10.1-1"),
     ("qt6-multimedia", "6.10.1-1"), ("qt6-shadertools", "6.10.1-1"), ("libcava", "0.10.4-2"),
     ("material-symbols-git", "4.0.0.r213-1"), ("ttf-cascadia-code-nerd", "3.4.0-1"), ("hyprpicker", "0.4.5-2"),
     ("wl-clipboard", "1:2.2.1-3"), ("cliphist", "1:0.6.1-1"), ("brightnessctl", "0.5.1-3"),
@@ -141,7 +141,7 @@ class Demo:
         self.line("")
         self.line(f"Total Download Size:   {random.uniform(84, 96):.2f} MiB")
         self.line(f"Total Installed Size:  {random.uniform(310, 340):.2f} MiB", 0.3)
-        context = [f"Packages ({total}) quickshell-git  caelestia-cli  qt6-declarative  …", "Total Download Size:   88.41 MiB"]
+        context = [f"Packages ({total}) quickshell-git  ftxui  qt6-declarative  …", "Total Download Size:   88.41 MiB"]
         self.ask("yesno", ":: Proceed with installation? [Y/n]", default="y", context=context)
         self.line(":: Retrieving packages...", 0.3)
         span = (0.55 - 0.04) * 0.9

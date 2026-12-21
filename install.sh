@@ -90,7 +90,7 @@ addon_summary() {
 addon_paths() {
     case "$1" in
         login-screen) echo "/usr/share/sddm/themes/cykler-caelestia, /etc/sddm.conf.d, /etc/systemd/system/caelestia-sddm-net.{service,timer}" ;;
-        keybinds) echo "~/.config (backed up to ~/.config.bak first), ~/.config/caelestia/cli.json" ;;
+        keybinds) echo "~/.config (what it replaces is backed up to ~/.local/state/caelestia/backups first), ~/.config/caelestia/dots.json and config.json" ;;
         wormhole) echo "~/.local/bin/wormhole, ~/.local/share/xdg-desktop-portal, ~/.config/xdg-desktop-portal/portals.conf" ;;
         *) echo "" ;;
     esac
@@ -201,9 +201,13 @@ apps_set() {
 ask_components() {
     local reply n picked bad
     local -a opt=()
+    # every member of a group that is not one of its defaults, leaving out the AUR helper,
+    # which is picked for whichever one is installed (see write_dots_config)
     mapfile -t opt < <(python3 -c 'import sys, tomllib
-for c in tomllib.load(open(sys.argv[1], "rb"))["components"]:
-    if not c.get("default"): print(c["name"])' "$SRC/manifest.toml" 2>/dev/null)
+for g in tomllib.load(open(sys.argv[1], "rb"))["groups"]:
+    if g["name"] == "aur_helper": continue
+    for m in g.get("members", []):
+        if m["name"] not in g.get("default", []): print(m["name"])' "$SRC/manifest.toml" 2>/dev/null)
     (( ${#opt[@]} )) || return 0
 
     echo
@@ -335,36 +339,48 @@ install_apps() {
 # and on Arch the packages each of them needs. manifest.toml leaves out the AUR
 # caelestia-shell, which would conflict with the shell built here.
 
-# The cli clones the dots it installs from dots.url in its config, which is
-# upstream's until it is told otherwise. Only that key is set; the rest of the
-# file is the user's.
-point_cli_at_dots() {
-    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/cli.json"
-    mkdir -p "$(dirname "$conf")"
-    python3 - "$conf" "$DOTS_URL" <<'PY2'
-import json, os, sys
+# What caelestia install is told to install, as the config file its --config takes: these dotfiles
+# rather than whatever source the cli defaults to, each group's defaults from manifest.toml with
+# the optional components that were picked (--components) added, and the AUR helper that is
+# already installed (install-deps.sh builds yay when there is none), so it does not build a
+# second one. Written to the path given, for caelestia install to read; fails on a component
+# manifest.toml does not have.
+write_dots_config() {
+    local helper=paru
+    if ! command -v paru >/dev/null && command -v yay >/dev/null; then
+        helper=yay
+    fi
+    python3 - "$SRC/manifest.toml" "$1" "$DOTS_URL" "$helper" "$COMPONENTS" <<'PY2'
+import json, sys, tomllib
 
-conf_path, url = sys.argv[1], sys.argv[2]
-try:
-    with open(conf_path) as f:
-        conf = json.load(f)
-except FileNotFoundError:
-    conf = {}
-except ValueError:
-    sys.exit(f"{conf_path} is not valid JSON, so the cli could not be pointed at these dotfiles")
-if not isinstance(conf, dict):
-    sys.exit(f"{conf_path} is not a JSON object, so the cli could not be pointed at these dotfiles")
-dots = conf.get("dots") if isinstance(conf.get("dots"), dict) else {}
-if dots.get("url") == url:
-    sys.exit(0)
-dots["url"] = url
-conf["dots"] = dots
+manifest_path, out_path, url, helper, wanted = sys.argv[1:]
+with open(manifest_path, "rb") as f:
+    groups = tomllib.load(f).get("groups", [])
 
-tmp = conf_path + ".tmp"
-with open(tmp, "w") as f:
-    json.dump(conf, f, indent=4)
+picks = {}
+owner = {}
+for g in groups:
+    picks[g["name"]] = set(g.get("default", []))
+    for m in g.get("members", []):
+        owner[m["name"]] = g["name"]
+if "aur_helper" in picks:
+    picks["aur_helper"] = {helper}
+
+for name in filter(None, (n.strip() for n in wanted.split(","))):
+    if name not in owner:
+        sys.exit(f"There is no component called {name} in manifest.toml.")
+    if owner[name] == "aur_helper":
+        sys.exit(f"{name} is an AUR helper, which is not picked with --components: the one installed is used.")
+    picks[owner[name]].add(name)
+
+config = {
+    "version": 1,
+    "source": {"url": url, "branch": "main"},
+    "groups": {name: sorted(members) for name, members in picks.items()},
+}
+with open(out_path, "w") as f:
+    json.dump(config, f, indent=4)
     f.write("\n")
-os.replace(tmp, conf_path)
 PY2
 }
 
@@ -450,7 +466,6 @@ install_keybinds() {
         echo "==> The caelestia command is not installed (install-deps.sh puts it in), so the dotfiles were not installed."
         return 1
     fi
-    point_cli_at_dots || return 1
 
     # An existing folder is moved aside, never merged: the two configs would
     # interleave, which is the conflict this add-on exists to avoid. Named by the
@@ -470,13 +485,33 @@ install_keybinds() {
     fi
 
     mkdir -p "$conf/caelestia"
-    # The questions caelestia install would ask (which optional components, and yes to each
-    # package step) are answered before the build, so it runs through on its own. It backs up
-    # ~/.config to ~/.config.bak first, which is its default answer
+    # The questions caelestia install would ask (which components, and yes to each package
+    # step) are answered before the build, so it runs through on its own: the components go in
+    # the config file it is handed, and --noconfirm takes its defaults for the rest. One of those
+    # is to back up the files it replaces first, into caelestia-backup.tar.zst in the directory it
+    # runs in. That is a fresh one under the state directory each time, so the archive is neither
+    # left in the shell's checkout nor in the way of the next run, which stops rather than
+    # overwrite one that is already there
+    local dots_config backups
+    dots_config=$(mktemp --suffix=.json) || return 1
+    if ! write_dots_config "$dots_config"; then
+        rm -f "$dots_config"
+        return 1
+    fi
+    backups="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/backups/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$backups"
     echo "==> Installing the dotfiles with caelestia install"
-    local args=(--noconfirm)
-    [[ -n $COMPONENTS ]] && args+=(--enable-components "$COMPONENTS")
-    caelestia install "${args[@]}" || return 1
+    if ! (cd "$backups" && caelestia install --config "$dots_config" --noconfirm); then
+        rm -f "$dots_config"
+        rmdir "$backups" 2>/dev/null
+        return 1
+    fi
+    rm -f "$dots_config"
+    if [[ -f $backups/caelestia-backup.tar.zst ]]; then
+        echo "==> What it replaced is backed up in $backups/caelestia-backup.tar.zst"
+    else
+        rmdir "$backups" 2>/dev/null
+    fi
     install_icons
     # no terminal at all leaves no way to fix anything from inside the session, so unless the
     # apps were chosen by name, this one comes with the keys

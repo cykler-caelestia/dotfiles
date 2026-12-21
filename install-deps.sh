@@ -14,6 +14,11 @@
 # dnf and two COPRs (quickshell, and the Hyprland one for hyprpicker/hyprsunset),
 # and builds what neither has from source; see scripts/fedora-build.sh.
 #
+# On both, caelestia-lib and the cli (the `caelestia` command) are built from this
+# fork's own repos, cykler-caelestia/lib and cykler-caelestia/cli, the way install.sh
+# builds the shell. The AUR caelestia-lib and caelestia-cli are upstream's builds,
+# which install the same files, so they are removed first if they are there.
+#
 # Packages come in two kinds. The required ones are not a choice: the plugin
 # links libqalculate, libpipewire, aubio, taglib, libsensors and cava at build time, the
 # shell will not start without quickshell or its icon font, and nothing builds
@@ -73,16 +78,20 @@ REQ_REPO=(
     libqalculate libpipewire aubio taglib lm_sensors
     gettext fish
     ttf-material-symbols-variable
+    # caelestia-lib and the cli, built further down: what they link (the shell's plugin links
+    # the lib too), then what the cli runs
+    tomlplusplus wayland wayland-protocols qt6-wayland ffmpeg
+    dart-sass wl-clipboard gpu-screen-recorder xdg-utils cliphist fuzzel dconf libnotify
 )
 
 # quickshell is what the shell runs on, m3shapes is a QML module it imports,
-# cava is linked by the plugin, the symbols font draws every icon in the shell,
-# and the cli is the `caelestia` command the installer starts the shell with
+# cava is linked by the plugin, and ftxui (7 or newer) draws the cli's install and
+# update screens. The cli itself is built from source below, not taken from here.
 REQ_AUR=(
     aur/quickshell-git
     qt6-m3shapes-git
     libcava
-    caelestia-cli
+    ftxui
 )
 
 # The same on Fedora. Qt is split differently (the -devel packages carry the
@@ -93,11 +102,15 @@ FEDORA_REQ_REPO=(
     qt6-qtshadertools-devel qt6-qtmultimedia-devel qt6-qtimageformats qt6-qtsvg
     libqalculate-devel pipewire-devel aubio-devel taglib-devel lm_sensors-devel
     gettext fish curl fontconfig
-    # what the caelestia cli runs. On Arch its package depends on these; here
-    # it is a bare venv (fedora-build.sh), so they have to be listed.
-    # gpu-screen-recorder is built in fedora-build.sh; dart-sass (only the
-    # Discord theme) is not packaged, and the cli skips that theme without it.
-    swappy fuzzel cliphist wl-clipboard grim slurp libnotify dconf
+    # caelestia-lib and the cli, built from source below: what they link (the
+    # shell's plugin links the lib too)
+    qt6-qtwayland-devel wayland-devel wayland-protocols-devel tomlplusplus-devel
+    libavcodec-free-devel libavformat-free-devel libavutil-free-devel libswscale-free-devel
+    # and what the cli runs. gpu-screen-recorder is built in fedora-build.sh;
+    # dart-sass (only the Discord theme) is not packaged, and the cli skips that
+    # theme without it. ftxui is built from source as well, below, since the cli
+    # needs version 7 or newer.
+    ffmpeg-free xdg-utils fuzzel cliphist wl-clipboard libnotify dconf
 )
 
 # quickshell-git from the errornointernet/quickshell COPR: Fedora's own
@@ -188,12 +201,162 @@ if [[ "$REBUILD_LIBCAVA" == true ]]; then
 fi
 
 
+# --- caelestia-lib and the cli -----------------------------------------------
+# Built from this fork's repos, for both distros, into /usr, where the shell's
+# build finds the lib with find_package and where the AUR packages would have
+# put them. Each is kept in a checkout of its own, like the plugins, and brought
+# up to date on the next run when it is clean, so a rerun builds what is current.
+CAELESTIA_LIB_URL=https://github.com/cykler-caelestia/lib.git
+CAELESTIA_CLI_URL=https://github.com/cykler-caelestia/cli.git
+CAELESTIA_SRC_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia"
+# ftxui from source, for where no package has 7 or newer (Fedora, or Arch with
+# --repo-only). Into /usr/local, so it never steps on a package's files
+CAELESTIA_FTXUI_VER=7.0.3
+CAELESTIA_FTXUI_URL=https://github.com/ArthurSonzogni/FTXUI.git
+# Packages that own the files these builds install: the old Python cli, and
+# upstream's builds of the C++ cli and the lib
+CAELESTIA_CLI_PKGS=(caelestia-cli caelestia-cli-git caelestia-lib caelestia-lib-git)
+
+# -- caelestia_checkout <url> <dir>; clones it, or pulls when the checkout is clean
+caelestia_checkout() {
+    local url=$1 dir=$2
+    if [[ -d $dir/.git ]]; then
+        if [[ -n $(git -C "$dir" status --porcelain 2>/dev/null) ]]; then
+            echo "==> Using $dir as it is: it has local changes."
+        elif ! git -C "$dir" pull --ff-only --quiet; then
+            echo "==> Could not update $dir; using it as it is."
+        fi
+    elif [[ -e $dir ]]; then
+        echo "==> $dir is there but is not a git checkout. Move it aside and run this again." >&2
+        return 1
+    else
+        mkdir -p "$(dirname "$dir")"
+        # all of the history: the version comes from its tags
+        git clone --quiet "$url" "$dir"
+    fi
+}
+
+# -- caelestia_cmake_install <dir> [cmake args...]; configures, builds and installs into /usr.
+# The version is read from `git describe --tags`, which a checkout without tags cannot answer,
+# so there it falls back to a fixed one, as the shell's build does
+caelestia_cmake_install() {
+    local dir=$1
+    shift
+    local args=(-S "$dir" -B "$dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+        -DDISTRIBUTOR=cykler-caelestia "$@")
+    git -C "$dir" describe --tags --abbrev=0 &>/dev/null || args+=(-DVERSION=0.0.0)
+    cmake "${args[@]}" && cmake --build "$dir/build" && sudo cmake --install "$dir/build"
+}
+
+# The newest ftxui any installed cmake config says it is, or nothing
+caelestia_ftxui_version() {
+    local f
+    for f in /usr/lib*/cmake/ftxui/ftxui-config-version.cmake /usr/local/lib*/cmake/ftxui/ftxui-config-version.cmake; do
+        if [[ -f $f ]]; then
+            sed -n 's/^set(PACKAGE_VERSION "\([0-9.]*\)").*/\1/p' "$f"
+        fi
+    done | sort -V | tail -n1
+}
+
+caelestia_ftxui_ok() {
+    local v
+    v=$(caelestia_ftxui_version)
+    [[ -n $v && $(printf '%s\n' 7 "$v" | sort -V | head -n1) == 7 ]]
+}
+
+caelestia_build_ftxui() {
+    local tmp rc
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/cykler-caelestia-build.XXXXXX")
+    echo "==> Building ftxui $CAELESTIA_FTXUI_VER, which the cli needs and no package here has new enough"
+    (
+        set -e
+        git clone --quiet --depth 1 --branch "v$CAELESTIA_FTXUI_VER" "$CAELESTIA_FTXUI_URL" "$tmp/ftxui"
+        cmake -S "$tmp/ftxui" -B "$tmp/ftxui/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local -DFTXUI_BUILD_EXAMPLES=OFF -DFTXUI_BUILD_DOCS=OFF \
+            -DFTXUI_BUILD_TESTS=OFF -DFTXUI_ENABLE_INSTALL=ON
+        cmake --build "$tmp/ftxui/build"
+        sudo cmake --install "$tmp/ftxui/build"
+    )
+    rc=$?
+    rm -rf "$tmp"
+    return $rc
+}
+
+# The packages and the Fedora venv that would sit on the same files, or on PATH ahead of them
+caelestia_remove_old_cli() {
+    local pkg found=()
+    for pkg in "${CAELESTIA_CLI_PKGS[@]}"; do
+        caelestia_pkg_installed "$pkg" && found+=("$pkg")
+    done
+    if (( ${#found[@]} )); then
+        echo
+        echo "==> ${found[*]} would conflict with the lib and cli built here (the AUR ones are"
+        echo "    upstream's builds, and caelestia-cli is the old Python cli), so they have to go."
+        confirm "Remove ${found[*]}?" || return 1
+        # -dd: what they provided is about to be put back by the build, so nothing that
+        # depends on them should go with them
+        if [[ $DISTRO == fedora ]]; then
+            sudo dnf remove -y "${found[@]}"
+        else
+            sudo pacman -Rdd --noconfirm "${found[@]}"
+        fi
+    fi
+    # The old Python cli on Fedora: a venv in /opt, linked into /usr/local/bin, which comes
+    # before /usr/bin on PATH and would keep answering to `caelestia`
+    if [[ -d /opt/caelestia-cli ]]; then
+        echo "==> Removing the old Python cli from /opt/caelestia-cli"
+        [[ $(readlink /usr/local/bin/caelestia 2>/dev/null) == /opt/caelestia-cli/* ]] &&
+            sudo rm -f /usr/local/bin/caelestia
+        sudo rm -rf /opt/caelestia-cli
+    fi
+    return 0
+}
+
+# Everything above, in order: the lib first, since the cli (and the shell) build against it
+caelestia_build_cli_stack() {
+    local src_lib="$CAELESTIA_SRC_DIR/lib" src_cli="$CAELESTIA_SRC_DIR/cli"
+    caelestia_remove_old_cli || {
+        echo "==> Kept them, so caelestia-lib and the cli were not built. The shell will not build without the lib."
+        return 1
+    }
+    if ! caelestia_ftxui_ok; then
+        caelestia_build_ftxui || return 1
+    fi
+    echo
+    echo "==> Building caelestia-lib from $CAELESTIA_LIB_URL"
+    caelestia_checkout "$CAELESTIA_LIB_URL" "$src_lib" &&
+        caelestia_cmake_install "$src_lib" || return 1
+    sudo ldconfig
+    echo
+    echo "==> Building the cli from $CAELESTIA_CLI_URL"
+    caelestia_checkout "$CAELESTIA_CLI_URL" "$src_cli" &&
+        caelestia_cmake_install "$src_cli" || return 1
+}
+
+# Asked once, on both distros, and not optional either: the shell builds against the lib
+caelestia_offer_cli_stack() {
+    echo
+    echo "==> caelestia-lib and the cli (the \`caelestia\` command) are built from source, from"
+    echo "    cykler-caelestia/lib and cykler-caelestia/cli. The shell builds against the lib,"
+    echo "    so neither is optional."
+    if confirm "Build and install them now?"; then
+        caelestia_build_cli_stack ||
+            echo "==> caelestia-lib and the cli did not build. Rerun ./install-deps.sh to retry."
+    else
+        echo "==> Skipped. The shell will not build until caelestia-lib is installed."
+    fi
+}
+
+
 # --- Fedora ------------------------------------------------------------------
 # Its own flow end to end: repos and COPRs through dnf, then the source builds.
 # Arch's is below.
 if [[ $DISTRO == fedora ]]; then
     # shellcheck source=scripts/fedora-build.sh
     source "$SHELL_SCRIPTS/fedora-build.sh"
+    # Its cli is the old Python one, in a venv. The C++ one is built here instead, after the
+    # rest (caelestia_offer_cli_stack), so the shell's helper is told there is nothing to do
+    caelestia_fedora_cli_installed() { return 0; }
 
     F_PKGS=("${FEDORA_REQ_REPO[@]}" "${CAELESTIA_FEDORA_BUILD_DEPS[@]}")
     F_COPR_PKGS=("${FEDORA_REQ_COPR[@]}")
@@ -242,22 +405,26 @@ if [[ $DISTRO == fedora ]]; then
 
     if [[ "$REPO_ONLY" == true ]]; then
         echo "==> --repo-only set, skipping the source builds. The shell will NOT"
-        echo "    run without m3shapes, libcava, caelestia-cli and the Material Symbols font,"
-        echo "    and cannot record without gpu-screen-recorder."
+        echo "    run without m3shapes, libcava and the Material Symbols font, and"
+        echo "    cannot record without gpu-screen-recorder."
+        # these come from this fork's own repos, not from outside Fedora's, so they are built all the same
+        caelestia_offer_cli_stack
         exit 0
     fi
 
     echo
     echo "==> Fedora does not package these, so they are built here: m3shapes"
     echo "    (a QML module the shell imports), libcava (the visualiser), the"
-    echo "    caelestia cli, the Material Symbols font and gpu-screen-recorder"
-    echo "    (screen recording). Not optional either."
+    echo "    Material Symbols font and gpu-screen-recorder (screen recording)."
+    echo "    Not optional either."
     if confirm "Build and install them now?"; then
         caelestia_fedora_build_all ||
             echo "==> Rerun ./install-deps.sh to retry what failed."
     else
         echo "==> Skipped. The shell will not run until these are installed."
     fi
+
+    caelestia_offer_cli_stack
 
     if caelestia_libcava_stale; then
         echo
@@ -372,6 +539,8 @@ fi
 if [[ "$REPO_ONLY" == true ]]; then
     echo "==> --repo-only set, skipping AUR packages."
     echo "You'll need to install manually: ${AUR_PKGS[*]}"
+    # not from the AUR, so built all the same (ftxui then comes from source too)
+    caelestia_offer_cli_stack
     exit 0
 fi
 
@@ -383,6 +552,7 @@ echo
 if ! confirm "Build and install these from the AUR?"; then
     echo "==> Skipped AUR packages. You'll need to install these manually:"
     printf '    %s\n' "${AUR_PKGS[@]}"
+    caelestia_offer_cli_stack
     exit 0
 fi
 
@@ -478,6 +648,8 @@ if caelestia_libcava_stale; then
         echo "    yay -S --rebuild --answerclean All libcava"
     fi
 fi
+
+caelestia_offer_cli_stack
 
 echo
 echo "==> Done."
