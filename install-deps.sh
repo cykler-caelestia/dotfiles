@@ -131,7 +131,7 @@ FEDORA_REQ_COPR=(quickshell-git hyprland xdg-desktop-portal-hyprland xdg-desktop
 # Keep in step with the installer window, which builds its switches from
 # --list-features and hands the chosen ids back on --features.
 FEATURES=(
-    "screenshots|Screenshots|The area picker, the screenshot editor and copying shots|grim slurp wl-clipboard||grim slurp wl-clipboard"
+    "screenshots|Screenshots|Copying shots from the region picker and the annotation tool|wl-clipboard||wl-clipboard"
     "ocr|Screen OCR|Reads the text out of any part of the screen|tesseract tesseract-data-eng||tesseract tesseract-langpack-eng"
     "qr|QR & barcode scanner|Reads QR codes and barcodes from a part of the screen|zbar||zbar"
     "picker|Colour picker|Picks a colour from anywhere on screen|hyprpicker||copr:hyprpicker"
@@ -354,9 +354,6 @@ caelestia_offer_cli_stack() {
 if [[ $DISTRO == fedora ]]; then
     # shellcheck source=scripts/fedora-build.sh
     source "$SHELL_SCRIPTS/fedora-build.sh"
-    # Its cli is the old Python one, in a venv. The C++ one is built here instead, after the
-    # rest (caelestia_offer_cli_stack), so the shell's helper is told there is nothing to do
-    caelestia_fedora_cli_installed() { return 0; }
 
     F_PKGS=("${FEDORA_REQ_REPO[@]}" "${CAELESTIA_FEDORA_BUILD_DEPS[@]}")
     F_COPR_PKGS=("${FEDORA_REQ_COPR[@]}")
