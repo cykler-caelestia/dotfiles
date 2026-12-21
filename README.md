@@ -16,6 +16,7 @@ tied to one machine: monitors, your own keybinds and the shell's settings live i
 |---|---|
 | [shell](https://github.com/cykler-caelestia/shell) | The shell itself, built from source by the installer here |
 | [cli](https://github.com/cykler-caelestia/cli) | The `caelestia` command, which deploys and updates these dotfiles |
+| [lib](https://github.com/cykler-caelestia/lib) | caelestia-lib, the C++ library the cli and the shell's plugin are built on |
 | [plugins](https://github.com/cykler-caelestia/plugins) | Add-ons outside the shell, such as the SDDM login screen |
 
 ## Installation
@@ -30,7 +31,8 @@ curl -fsSL https://raw.githubusercontent.com/cykler-caelestia/dotfiles/main/boot
 That clones this repo into `./cykler-caelestia-dotfiles` and runs `install.sh`, which:
 
 1. clones the shell into `~/cykler-caelestia` (or `--shell-dir`), or brings a clean checkout there up to date,
-2. installs the dependencies, then builds and installs the shell from that checkout,
+2. installs the dependencies, builds caelestia-lib and the cli from their repos, then builds and installs
+   the shell from that checkout,
 3. with `--with keybinds`, installs these dotfiles through `caelestia install`.
 
 On an account that still has Hyprland's stock config it offers step 3 by itself. Pass flags through
@@ -43,7 +45,9 @@ cd cykler-caelestia-dotfiles
 ```
 
 > **Important:** If you installed `caelestia-shell` or `caelestia-shell-git` from the AUR, the
-> installer removes it first: the shell built here installs the same files.
+> installer removes it first: the shell built here installs the same files. The same goes for
+> `caelestia-cli`, `caelestia-cli-git`, `caelestia-lib` and `caelestia-lib-git`, which the lib and cli
+> built here replace.
 
 ### Installer options
 
@@ -64,14 +68,14 @@ the shell is in, `./install.sh --gui` opens the window for add-ons, the login th
 
 | Flag | What it does |
 |---|---|
-| `--with keybinds` | These dotfiles, through `caelestia install` (your `~/.config` is backed up to `~/.config.bak` first) |
+| `--with keybinds` | These dotfiles, through `caelestia install` (what it replaces in `~/.config` is backed up to `~/.local/state/caelestia/backups` first) |
 | `--components zen,obsidian` | Which optional parts of the dotfiles to add (`''` for none) |
 | `--with login-screen` | sddm and the [login theme](https://github.com/cykler-caelestia/plugins), in your colours |
 | `--with wormhole` | AstraSuite's Material 3 desktop portals, built into `~/.local` |
 | `--apps foot,firefox` | Ordinary apps to install along with the shell (`--list-apps` for the list) |
 | `--features ocr,fonts` | Only these optional dependency groups (`--list-features` for the list) |
 | `--install-deps false` | Skip the dependencies, if you already have them |
-| `--repo-only` | Skip AUR packages, and on Fedora the source builds |
+| `--repo-only` | Skip AUR packages, and on Fedora the source builds (caelestia-lib and the cli are still built) |
 | `--shell-dir DIR` | Keep the shell's checkout somewhere other than `~/cykler-caelestia` |
 | `-y` | Skip the prompts |
 
@@ -83,19 +87,21 @@ questions is whether to send an anonymous install count; `--no-ping` skips it.
 [`errornointernet/quickshell`](https://copr.fedorainfracloud.org/coprs/errornointernet/quickshell/) COPR for
 `quickshell-git` (Fedora's own `quickshell` is too old). It also enables the
 [`sdegler/hyprland`](https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/) COPR and installs Hyprland
-with its portal packages. Fedora doesn't package m3shapes, libcava, `caelestia-cli`, `gpu-screen-recorder` or
-the Material Symbols font, so those are built from source: the libraries and recorder into `/usr`, the cli
-into a venv at `/opt/caelestia-cli` (linked as `/usr/local/bin/caelestia`), and the font into
-`/usr/local/share/fonts`. `caelestia install` skips package installs off Arch and only puts the configs in
-place, so the packages a component needs (zen, obsidian and so on) are yours to install there.
+with its portal packages. Fedora doesn't package m3shapes, libcava, `gpu-screen-recorder`, ftxui 7 or
+the Material Symbols font, so those are built from source: the libraries and recorder into `/usr`, ftxui
+into `/usr/local`, and the font into `/usr/local/share/fonts`. caelestia-lib and the cli are built into
+`/usr` as they are on Arch, and the old Python cli's venv at `/opt/caelestia-cli` is removed if it is
+there. `caelestia install` skips package installs off Arch and only puts the configs in place, so the
+packages a component needs (zen, obsidian and so on) are yours to install there.
 
 ### What gets installed
 
-[`manifest.toml`](/manifest.toml) lists every component: its packages (installed on Arch only) and the
-files it puts in place. The installer asks which of the optional ones you want. Besides upstream's,
-these follow the shell's colours, repainted after every scheme or wallpaper change by
-`~/.config/caelestia/theme-hooks.sh` (added to `theme.postHook` in `~/.config/caelestia/cli.json`, after
-any hook you already have there):
+[`manifest.toml`](/manifest.toml) lists every component, in groups: its packages (installed on Arch
+only) and the files it puts in place. The installer asks which of the optional ones you want, and
+`caelestia edit` changes the choice later; it is kept in `~/.config/caelestia/dots.json`. Besides
+upstream's, these follow the shell's colours, repainted after every scheme or wallpaper change by
+`~/.config/caelestia/theme-hooks.sh` (added to `theme.postHook` in `~/.config/caelestia/config.json`,
+after any hook you already have there):
 
 | Component | Default | What it themes |
 |---|---|---|
@@ -108,6 +114,8 @@ any hook you already have there):
 
 The shell updates itself from *Settings → Updates*, which pulls, rebuilds and restarts it from its
 checkout. For the dotfiles, use `caelestia update`, which updates the system and reapplies them.
+caelestia-lib and the cli are built from their checkouts in `~/.local/share/cykler-caelestia`; rerunning
+`./install-deps.sh` brings them up to date and rebuilds them.
 
 ## Configuring
 
@@ -154,7 +162,10 @@ You can read more about configuring Hyprland on their [wiki](https://wiki.hypr.l
 
 Caelestia is a multifaceted ecosystem comprising the dotfiles (this repo), the [shell][shell-repo], and the [CLI][cli-repo].
 The shell’s configuration is managed by `~/.config/caelestia/shell.json`, which modifies the shell’s behavior.
-The CLI config file (`~/.config/caelestia/cli.json`) lets you adjust the CLI’s theming and handling of special workspaces.
+The CLI config file (`~/.config/caelestia/config.json`) lets you adjust the CLI’s theming, default apps, paths and
+handling of special workspaces (`toggles`). The CLI used to read `~/.config/caelestia/cli.json`; the first
+`caelestia update` after moving to the new CLI copies its settings into `config.json`, leaving any key
+`config.json` already has as it is.
 You can find more information on configuring the shell and the CLI in their respective repos.
 
 ## Default keybinds
