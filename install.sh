@@ -1088,7 +1088,7 @@ fi
 # CMakeLists.txt reads the version from `git describe --tags`, which fails
 # on clones without tags, so fall back to a fixed one.
 phase configure
-cmake_args=(-B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/)
+cmake_args=(-B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ -DDISTRIBUTOR=cykler-caelestia)
 [[ -n "$MODULES" ]] && cmake_args+=(-DENABLE_MODULES="$MODULES")
 git describe --tags --abbrev=0 &>/dev/null || cmake_args+=(-DVERSION=0.0.0)
 # and from `git rev-parse HEAD`, which fails outright on a source download with no .git
