@@ -219,7 +219,11 @@ create_bind(vars.kbClipboardDel, hl.dsp.exec_cmd("pkill fuzzel || caelestia clip
 create_bind(vars.kbEmoji, hl.dsp.global("caelestia:emoji"))
 create_bind(
     vars.kbClipboardPasteLatest,
-    hl.dsp.exec_cmd('sleep 0.5s && ydotool type -d 1 "$(cliphist list | head -1 | cliphist decode)"'),
+    -- wtype needs no daemon or permissions, ydotool needs both; it is for installs without wtype
+    hl.dsp.exec_cmd(
+        'sleep 0.5s; t="$(cliphist list | head -1 | cliphist decode)"; ' ..
+        'if command -v wtype >/dev/null; then wtype -d 1 -- "$t"; else ydotool type -d 1 -- "$t"; fi'
+    ),
     locked
 )
 

@@ -114,6 +114,7 @@ packages = [
     "bat",
     "ripgrep",
     "ydotool",
+    "wtype",
     "hyprpicker",
     "xdg-user-dirs",
 ]
@@ -335,7 +336,7 @@ dest = "$XDG_CONFIG_HOME/obsidian/render.py"
 
 [[groups.members]]
 name = "youtube-music"
-packages = ["youtube-music-bin"]
+packages = ["pear-desktop-bin"] # what YouTube Music's desktop app is called now
 hooks.post_install = ["python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/YouTube Music/themes/render.py\" >/dev/null || true"]
 hooks.post_update = ["python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/YouTube Music/themes/render.py\" >/dev/null || true"]
 [[groups.members.entries]]
