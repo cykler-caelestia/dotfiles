@@ -7,6 +7,7 @@
 #   ./install-deps.sh --repo-only        # skip AUR packages (Fedora: the source builds)
 #   ./install-deps.sh --yes              # don't ask for confirmation (for scripting/CI)
 #   ./install-deps.sh --list-features    # the optional feature groups, one per line
+#   ./install-deps.sh --known-features   # every id --features takes, offered or not
 #   ./install-deps.sh --features a,b     # only these optional groups (empty for none)
 #   ./install-deps.sh --rebuild-libcava  # only rebuild libcava, then stop
 #
@@ -40,11 +41,13 @@ while [[ $# -gt 0 ]]; do
         --features) WANTED="${2-}"; FEATURES_SET=true; shift 2 ;;
         --features=*) WANTED="${1#*=}"; FEATURES_SET=true; shift ;;
         --list-features) LIST_FEATURES=true; shift ;;
+        --known-features) KNOWN_FEATURES=true; shift ;;
         --rebuild-libcava) REBUILD_LIBCAVA=true; shift ;;
         *) shift ;;
     esac
 done
 LIST_FEATURES="${LIST_FEATURES:-false}"
+KNOWN_FEATURES="${KNOWN_FEATURES:-false}"
 REBUILD_LIBCAVA="${REBUILD_LIBCAVA:-false}"
 # The distro and build helpers are the shell's, from its checkout (install.sh clones it first
 # and says where). Run on its own, this looks where install.sh would have put it.
@@ -132,8 +135,8 @@ FEDORA_REQ_COPR=(quickshell-git hyprland xdg-desktop-portal-hyprland xdg-desktop
 #
 # id|label|summary|repo packages|aur packages|fedora packages
 # Fedora packages marked copr: come from $FEDORA_HYPR_COPR, enabled for every install.
-# Keep in step with the installer window, which builds its switches from
-# --list-features and hands the chosen ids back on --features.
+# The installer's own questions are built from --list-features, and hand the chosen ids back on
+# --features. What the Wormhole portals need is not here: that add-on installs it itself.
 FEATURES=(
     "screenshots|Screenshots|Copying shots from the region picker and the annotation tool|wl-clipboard||wl-clipboard"
     "ocr|Screen OCR|Reads the text out of any part of the screen|tesseract tesseract-data-eng||tesseract tesseract-langpack-eng"
@@ -149,8 +152,7 @@ FEATURES=(
     "desktop|Desktop links|Opening links, and notifications from scripts|xdg-utils libnotify||xdg-utils libnotify"
     "fonts|Extra fonts|Rubik and Cascadia Code Nerd Font|ttf-cascadia-code-nerd|ttf-rubik-vf|google-rubik-fonts cascadia-code-nf-fonts"
     "builds|Build watcher|Follows a GitHub repository's deploys in the notch and the builds card|github-cli||gh"
-    "updates|System updater|Checks pending system updates and creates pre-update Btrfs snapshots|pacman-contrib snapper||snapper"
-    "portals|Desktop portals (Wormhole)|Builds AstraSuite's Wormhole portal backend, for dialogs that match the shell|qt6-svg wayland wayland-protocols glib2||qt6-qtsvg-devel glib2-devel wayland-devel wayland-protocols-devel"
+    "updates|System updater|Checks for system updates, and takes a Btrfs snapshot first where snapper is set up|pacman-contrib snapper||snapper"
 )
 
 feature_field() {
@@ -158,8 +160,29 @@ feature_field() {
     printf '%s' "$1" | cut -d'|' -f"$2"
 }
 
+# Whether a group brings anything the required packages do not. One that does not is never
+# offered: switched off, its packages would be installed all the same
+feature_adds() {
+    local p req
+    if [[ $DISTRO == fedora ]]; then
+        req=" ${FEDORA_REQ_REPO[*]} "
+        for p in $(feature_field "$1" 6); do [[ $req == *" $p "* ]] || return 0; done
+    else
+        req=" ${REQ_REPO[*]} "
+        for p in $(feature_field "$1" 4) $(feature_field "$1" 5); do [[ $req == *" $p "* ]] || return 0; done
+    fi
+    return 1
+}
+
+if [[ "$KNOWN_FEATURES" == true ]]; then
+    # portals was a group of its own once, and a command written down back then should still run
+    printf '%s\n' all portals "${FEATURES[@]%%|*}"
+    exit 0
+fi
+
 if [[ "$LIST_FEATURES" == true ]]; then
     for f in "${FEATURES[@]}"; do
+        feature_adds "$f" || continue
         id=$(feature_field "$f" 1)
         label=$(feature_field "$f" 2)
         summary=$(feature_field "$f" 3)
@@ -176,7 +199,7 @@ fi
 
 feature_wanted() {
     # -- feature_wanted <id>; every group unless --features said otherwise
-    [[ "$FEATURES_SET" == false ]] && return 0
+    [[ "$FEATURES_SET" == false || "$WANTED" == all ]] && return 0
     local want
     IFS=',' read -ra want <<< "$WANTED"
     local w

@@ -31,11 +31,15 @@ curl -fsSL https://raw.githubusercontent.com/novae-dots/dotfiles/main/bootstrap.
 That clones this repo into `./novae-dotfiles` and runs `install.sh`, which:
 
 1. clones the shell into `~/novae` (or `--shell-dir`), or brings a clean checkout there up to date,
-2. installs the dependencies, builds caelestia-lib and the cli from their repos, then builds and installs
+2. asks what you want, all at once, before it changes anything,
+3. installs the dependencies, builds caelestia-lib and the cli from their repos, then builds and installs
    the shell from that checkout,
-3. with `--with keybinds`, installs these dotfiles through `caelestia install`.
+4. installs the apps you picked. [Atlas](https://github.com/AstraSuite/Atlas), the file manager these
+   dotfiles recommend, is one of them unless you switch it off,
+5. installs the add-ons you picked, such as these dotfiles, through `caelestia install`.
 
-On an account that still has Hyprland's stock config it offers step 3 by itself. Pass flags through
+The dotfiles start switched on for an account that still has Hyprland's stock config, or none, and off
+for one with a config of its own. Pass flags through
 after `--`, e.g. `curl -fsSL .../bootstrap.sh | bash -s -- -y`, or clone and run it by hand:
 
 ```sh
@@ -45,19 +49,32 @@ cd novae-dotfiles
 ```
 
 > **Important:** If you installed `caelestia-shell` or `caelestia-shell-git` from the AUR, the
-> installer removes it first: the shell built here installs the same files. The same goes for
+> installer asks to remove it first: the shell built here installs the same files. The same goes for
 > `caelestia-cli`, `caelestia-cli-git`, `caelestia-lib` and `caelestia-lib-git`, which the lib and cli
 > built here replace.
 
 ### Installer options
 
-The installer has a window and a terminal version, and it asks the same questions in both:
+The installer has a window and a terminal version. Both read their questions from the same list and
+start from the same answers, so the same choices install the same things:
 
 | Command | What you get |
 |---|---|
 | `./install.sh` | The window where one can open, this terminal otherwise |
 | `./install.sh --gui` | Always the window |
 | `./install.sh --terminal` | Always this terminal |
+
+| Step | What it asks | Starts on |
+|---|---|---|
+| Your system | The dotfiles, the SDDM login screen, the Wormhole portals | The dotfiles, on an account with no Hyprland config of its own |
+| Features | The optional dependencies, a feature at a time | All of them |
+| Apps | Atlas, a terminal, a browser, an editor and a few more | Atlas, and whatever a keybind needs that nothing installed can do |
+| Dotfiles extras | The optional parts of the dotfiles, when those are picked | The ones you already have |
+
+After those come the yes or no questions, only where they apply: removing a conflicting package, moving
+your own Hyprland config aside, turning off another password prompt or notification daemon that would
+hide the shell's, and the anonymous install count. A flag from the table below answers its question
+ahead of time.
 
 The window is drawn by `quickshell`. On a fresh Arch install with no desktop yet, run from the text
 console, the installer offers to put in Hyprland and quickshell and start a bare session with only the
@@ -69,19 +86,25 @@ the shell is in, `./install.sh --gui` opens the window for add-ons, the login th
 | Flag | What it does |
 |---|---|
 | `--with keybinds` | These dotfiles, through `caelestia install` (what it replaces in `~/.config` is backed up to `~/.local/state/caelestia/backups` first) |
-| `--components zen,obsidian` | Which optional parts of the dotfiles to add (`''` for none) |
+| `--components zen,obsidian` | Which optional parts of the dotfiles to add (`all`, or `''` for none) |
 | `--with login-screen` | sddm and the [login theme](https://github.com/novae-dots/plugins), in your colours |
 | `--with wormhole` | AstraSuite's Material 3 desktop portals, built into `~/.local` |
-| `--apps foot,firefox` | Ordinary apps to install along with the shell (`--list-apps` for the list) |
-| `--features ocr,fonts` | Only these optional dependency groups (`--list-features` for the list) |
+| `--apps atlas,firefox` | Ordinary apps to install along with the shell (`--list-apps` for the list, `''` for none) |
+| `--features ocr,fonts` | Only these optional dependency groups (`--list-features` for the list, `''` for none) |
 | `--install-deps false` | Skip the dependencies, if you already have them |
 | `--repo-only` | Skip AUR packages, and on Fedora the source builds (caelestia-lib and the cli are still built) |
 | `--shell-dir DIR` | Keep the shell's checkout somewhere other than `~/novae` |
-| `-y` | Skip the prompts |
+| `-y` | Ask nothing and stay in the terminal: every choice as it starts out, and yes to every question |
 
 Every question comes first, then the rest runs on its own: sudo is asked for once and kept fresh,
 and pacman, the AUR helper and `caelestia install` take the answers already given. One of the
-questions is whether to send an anonymous install count; `--no-ping` skips it.
+questions is whether to send an anonymous install count; `--no-ping` skips it. Where the install is what
+puts in NetworkManager or bluez, it also switches their services on, unless something else already runs
+the network.
+
+Atlas comes from the AUR as `astra-atlas`, and is built from its release into `/usr/local` on Fedora. It
+goes on `Super + E`, the shell's own folder buttons and as the app that opens folders, each only where you
+have not chosen something else.
 
 **Fedora (45+)** uses the same commands. The installer enables the
 [`errornointernet/quickshell`](https://copr.fedorainfracloud.org/coprs/errornointernet/quickshell/) COPR for
@@ -258,7 +281,7 @@ You can find more information on configuring the shell and the CLI in their resp
 | `Super + T`      | Terminal (default: foot)              |
 | `Super + W`      | Browser (default: firefox)            |
 | `Super + C`      | Editor (default: codium)              |
-| `Super + E`      | File explorer (default: thunar)       |
+| `Super + E`      | File explorer (Atlas, else thunar)    |
 | `Ctrl + Alt + V` | Audio settings (default: pwvucontrol) |
 
 ---

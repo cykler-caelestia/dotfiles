@@ -3,9 +3,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// the graphical installer, opened by ./install.sh --gui. its switches become
-// install.sh's own flags and the run is runner.py's, so it asks exactly what
-// the terminal would
+// the graphical installer, opened by ./install.sh --gui. its switches are read
+// from install.sh --list-choices, which the terminal asks from too, and go back
+// as install.sh's own flags for runner.py to run it with
 //
 //   qs -p ./installer.qml
 ShellRoot {
@@ -13,88 +13,61 @@ ShellRoot {
 
     readonly property string home: Quickshell.env("HOME")
 
-    // each switch is a flag when it is off, so the default run passes nothing
-    // what the build makes. these are always the same, so they live here
+    // what is installed whatever is picked. these are always the same, so they live here
     readonly property var baseChoices: [{
         "required": true,
+        "skippedBy": "--install-deps false",
         "icon": "package_2",
         "label": "Dependencies",
         "sub": "Qt, the libraries the plugin links, and the build tools",
         "why": "Required \u2014 the plugin links these at build time"
     }, {
         "required": true,
+        "skippedBy": "--repo-only",
         "icon": "deployed_code",
         "label": "Packages outside the repos",
         "sub": "quickshell-git and the icon font (AUR, or COPR and source builds on Fedora), and caelestia-lib and the cli from source",
         "why": "Required \u2014 quickshell is what the shell runs on"
     }, {
         "required": true,
-        "module": "plugin",
         "icon": "extension",
         "label": "The plugin",
         "sub": "The C++ side: images, audio, config, shaders",
         "why": "Required \u2014 the shell will not start without it"
     }, {
-        "module": "shell",
+        "required": true,
         "icon": "dashboard",
         "label": "The shell",
-        "sub": "The QML: bar, notch, launcher, dashboard, lock"
+        "sub": "The QML: bar, notch, launcher, dashboard, lock",
+        "why": "The bar, notch, launcher, dashboard and lock screen"
     }]
 
-    // built every time and never offered: it is one 28-line helper that
-    // `caelestia --version` shells out to, far too small to be a decision
-    readonly property var alwaysModules: ["extras"]
+    // every choice install.sh offers, in its order (--list-choices): the step it
+    // belongs to, and whether it starts on, is there already, comes with the
+    // dotfiles, or goes on along with them
+    property var offered: []
+    property bool loaded: false
+    property bool loadFailed: false
+    // the ones switched by hand, by step and id; the rest stay as they came
+    property var picks: ({})
 
-    // the add-ons come from install.sh itself (--list-addons), so adding one
-    // there puts a switch here with no second list to keep in step. none of
-    // them is on until it is picked: each writes somewhere the shell's own
-    // install would not touch
-    property var addons: []
-    // the optional dependency groups, read from install-deps.sh through
-    // install.sh, so adding a group there puts a switch here and needs no
-    // second list kept in step
-    property var features: []
-    // the ids of the groups switched off
-    property var featuresOff: []
-
-    // the apps install.sh can put on with the shell (--list-apps), and the ones
-    // switched by hand: until then each follows what the keybinds add-on needs
-    property var apps: []
-    property var appPicks: ({})
-    // what --apps already said, or null when it was not given
-    readonly property var appsGiven: {
-        for (let i = 0; i < root.given.length; i++) {
-            const a = root.given[i];
-            if (a.startsWith("--apps="))
-                return a.slice(7).split(",");
-            if (a === "--apps") {
-                const next = root.given[i + 1] ?? "";
-                return next.startsWith("--") ? [] : next.split(",");
-            }
-        }
-        return null;
+    function rowsOf(name: string, icons: var, fallback: string): var {
+        return root.offered.filter(c => c.step === name).map(c => Object.assign({
+                "icon": icons[c.id] ?? fallback
+            }, c));
     }
 
+    readonly property var addons: root.rowsOf("addons", root.addonIcons, "add_circle")
     readonly property var choices: root.baseChoices.concat(root.addons)
-    // the sky draws the big pieces as planets and the feature groups as a belt
-    // outside them, which is also how the panel on the right is split
-    readonly property var featureChoices: root.features.map(f => ({
-                "feature": f.id,
-                "icon": root.featureIcons[f.id] ?? "tune",
-                "label": f.label,
-                "sub": f.sub
-            }))
-
-    readonly property var appChoices: root.apps.map(a => ({
-                "app": a.id,
-                "icon": root.appIcons[a.id] ?? "apps",
-                "label": a.label,
-                "sub": a.sub,
-                "installed": a.installed,
-                "suggested": a.suggested
-            }))
+    // the sky draws the big pieces as planets and the rest as a belt outside
+    // them, one step at a time, which is also how the panel on the right is split
+    readonly property var featureChoices: root.rowsOf("features", root.featureIcons, "tune")
+    readonly property var appChoices: root.rowsOf("apps", root.appIcons, "apps")
+    readonly property var componentChoices: root.rowsOf("components", root.componentIcons, "extension")
+    readonly property bool dotsOn: root.addons.some(c => c.id === "keybinds" && root.isOn(c))
 
     readonly property var appIcons: ({
+            "atlas": "folder_special",
             "foot": "terminal",
             "firefox": "language",
             "thunar": "folder",
@@ -106,6 +79,20 @@ ShellRoot {
             "gnome-text-editor": "edit_note"
         })
 
+    readonly property var componentIcons: ({
+            "vscodium": "code",
+            "vscode": "code_blocks",
+            "zed": "bolt",
+            "nvim": "edit_document",
+            "spotify": "music_note",
+            "discord": "forum",
+            "todoist": "checklist",
+            "uwsm": "settings_applications",
+            "zen": "language",
+            "obsidian": "note_stack",
+            "youtube-music": "library_music"
+        })
+
     readonly property var addonIcons: ({
             "login-screen": "login",
             "keybinds": "keyboard",
@@ -113,52 +100,30 @@ ShellRoot {
         })
 
     readonly property var featureIcons: ({
-            "screenshots": "screenshot_region",
             "ocr": "text_select_start",
+            "qr": "qr_code_scanner",
             "picker": "colorize",
             "brightness": "brightness_6",
+            "nightlight": "nightlight",
             "sensors": "thermostat",
             "network": "wifi",
             "web": "cloud",
-            "desktop": "open_in_new",
-            "shells": "terminal",
+            "calendar": "event",
+            "camera": "videocam",
             "fonts": "font_download",
-            "builds": "rocket_launch"
+            "builds": "rocket_launch",
+            "updates": "system_update_alt"
         })
 
-    // what install.sh was given besides --gui
-    readonly property var given: (Quickshell.env("CYKLER_INSTALL_ARGS") || "").split(" ").filter(a => a !== "")
+    // what install.sh was given besides --gui, one argument a line
+    readonly property var given: (Quickshell.env("CYKLER_INSTALL_ARGS") || "").split("\n").slice(0, -1)
     // the one-time anonymous install count, on unless it was switched off on
-    // the command line
+    // the command line, and only asked about on a machine that has not sent it
     property bool ping: root.given.indexOf("--no-ping") === -1
+    property bool pingDue: false
 
-    // the flags of whatever was switched off, starting from the command line
-    property var off: root.baseChoices.filter(c => !!c.flag && (c.off === true || root.given.join(" ").indexOf(c.flag) !== -1)).map(c => c.flag)
-    // the add-ons picked, seeded from whatever --with was already given
-    property var addonsOn: {
-        const out = [];
-        for (let i = 0; i < root.given.length; i++) {
-            const a = root.given[i];
-            let list = "";
-            if (a.startsWith("--with="))
-                list = a.slice(7);
-            else if (a === "--with" && i + 1 < root.given.length)
-                list = root.given[i + 1];
-            else if (a === "--login-screen")
-                list = "login-screen";
-            list.split(",").filter(n => n !== "").forEach(n => out.indexOf(n) === -1 && out.push(n));
-        }
-        return out;
-    }
-    // modules start on; switching one off drops it from --modules
-    property var modsOff: []
-
-    // quickshell-git, which the stable quickshell cannot stand in for
-    property bool qsGit: true
     // an AUR build of the same shell, which has to go first
     property string conflict: ""
-    // the sddm theme in use now, "" when sddm names none
-    property string sddmTheme: ""
     // the desktop this opened on, when it is not Hyprland
     readonly property string desktop: Quickshell.env("XDG_CURRENT_DESKTOP") || ""
     readonly property string elsewhere: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? "" : (root.desktop.split(":").pop() || "another desktop")
@@ -168,7 +133,7 @@ ShellRoot {
     // what the sky draws: one body per switch, in the same order, so orbit 0 is
     // the top row. It is the same state read a second way, not a copy of it
     readonly property var allChoices: root.choices.concat(root.beltChoices)
-    readonly property int maxListHeight: Math.max(root.listHeight(root.choices.length), root.listHeight(root.featureChoices.length), root.listHeight(root.appChoices.length))
+    readonly property int maxListHeight: Math.max(root.listHeight(root.choices.length), root.listHeight(root.featureChoices.length), root.listHeight(root.appChoices.length), root.listHeight(root.componentChoices.length))
     readonly property var bodies: root.choices.map(c => ({
                 "label": c.label,
                 "sub": root.subOf(c),
@@ -177,8 +142,8 @@ ShellRoot {
                 "locked": root.locked(c),
                 "required": c.required === true
             }))
-    // the belt is the features, until the apps have their turn in it
-    readonly property var beltChoices: root.step === 2 ? root.appChoices : root.featureChoices
+    // the belt is the features, until the steps after them have their turn in it
+    readonly property var beltChoices: root.step === 2 ? root.appChoices : root.step === 3 ? root.componentChoices : root.featureChoices
     readonly property var beltBodies: root.beltChoices.map(c => ({
                 "label": c.label,
                 "sub": root.subOf(c),
@@ -191,11 +156,12 @@ ShellRoot {
     // lights its world and pointing at a world lights its switch
     property int focused: -1
 
-    // 0 is the system itself, 1 the features it can do without, 2 the apps to
-    // go with it. The sky keeps the system and a belt on screen the whole time;
-    // the panel takes them one at a time
+    // 0 is the system itself, 1 the features it can do without, 2 the apps to go
+    // with it, 3 the optional parts of the dotfiles when those are picked. The
+    // sky keeps the system and a belt on screen the whole time; the panel takes
+    // them one at a time
     property int step: 0
-    readonly property int lastStep: root.apps.length > 0 ? 2 : 1
+    readonly property int lastStep: root.dotsOn && root.componentChoices.length > 0 ? 3 : 2
     readonly property var stepChoices: root.step === 0 ? root.choices : root.beltChoices
     // where this step starts in the shared index space the sky uses
     readonly property int stepFrom: root.step === 0 ? 0 : root.choices.length
@@ -225,7 +191,7 @@ ShellRoot {
     }
 
     function continueInstall(): void {
-        if (root.running)
+        if (root.running || !root.loaded)
             return;
         if (root.step < root.lastStep)
             root.goTo(root.step + 1);
@@ -234,133 +200,50 @@ ShellRoot {
     }
 
 
+    // whether this one is settled already, by what is there or by the dotfiles
+    function settled(c): bool {
+        return c.installed === true || c.withDots === true && root.dotsOn;
+    }
+
     // a required piece has no switch at all: it is not a choice, and the
     // install says so when it reaches it
     function locked(c): bool {
-        if (c.required || c.installed)
-            return true;
-        return !!c.needs && root.off.indexOf(c.needs) !== -1;
+        return c.required === true || root.settled(c);
     }
 
     function isOn(c): bool {
-        if (c.required)
+        if (root.locked(c))
             return true;
-        if (c.app)
-            return c.installed || (root.appPicks[c.app] ?? (root.appsGiven ? root.appsGiven.indexOf(c.app) !== -1 || root.appsGiven.indexOf("all") !== -1 : c.suggested && root.addonsOn.indexOf("keybinds") !== -1));
-        if (c.feature)
-            return root.featuresOff.indexOf(c.feature) === -1;
-        if (c.module)
-            return root.modsOff.indexOf(c.module) === -1;
-        if (c.addon)
-            return root.addonsOn.indexOf(c.addon) !== -1;
-        return root.off.indexOf(c.flag) === -1 && !root.locked(c);
+        return root.picks[c.step + "/" + c.id] ?? (c.on || c.auto && root.dotsOn);
     }
 
     function toggle(c): void {
-        if (c.required || c.installed)
+        if (root.locked(c))
             return;
-        if (c.app) {
-            root.appPicks = Object.assign({}, root.appPicks, {
-                [c.app]: !root.isOn(c)
-            });
-            return;
-        }
-        if (c.feature) {
-            root.featuresOff = root.featuresOff.indexOf(c.feature) === -1 ? root.featuresOff.concat([c.feature]) : root.featuresOff.filter(f => f !== c.feature);
-            return;
-        }
-        if (c.module) {
-            root.modsOff = root.modsOff.indexOf(c.module) === -1 ? root.modsOff.concat([c.module]) : root.modsOff.filter(m => m !== c.module);
-            return;
-        }
-        if (c.addon) {
-            root.addonsOn = root.addonsOn.indexOf(c.addon) === -1 ? root.addonsOn.concat([c.addon]) : root.addonsOn.filter(a => a !== c.addon);
-            return;
-        }
-        root.off = root.off.indexOf(c.flag) === -1 ? root.off.concat([c.flag]) : root.off.filter(f => f !== c.flag);
+        root.picks = Object.assign({}, root.picks, {
+            [c.step + "/" + c.id]: !root.isOn(c)
+        });
     }
 
     function subOf(c): string {
+        if (c.skippedBy && (" " + root.given.join(" ") + " ").replace("=", " ").indexOf(" " + c.skippedBy + " ") !== -1)
+            return "Skipped, since install.sh was given " + c.skippedBy;
         if (c.required)
             return c.why ?? c.sub;
         if (c.installed)
             return "Already installed";
-        if (c.addon === "login-screen")
-            return root.sddmTheme === "" ? "Installs the SDDM theme, from your next login" : ["novae", "cykler-caelestia"].includes(root.sddmTheme) ? "Updates the SDDM theme you already have" : "Replaces " + root.sddmTheme + " as your SDDM theme";
-        if (c.flag === "--repo-only" && !root.qsGit && root.isOn(c))
-            return "Installs quickshell-git, which the shell needs";
-        if (c.module === "plugin" && !root.isOn(c))
-            return "Without it the shell will not start";
+        if (root.settled(c))
+            return "Comes with the dotfiles";
         return c.sub;
     }
 
-    // the switches as install.sh's own flags; anything else from the command
-    // line (-y and friends) rides along
+    // the switches as install.sh's own flags. They go after whatever the command
+    // line said and settle all of it again, so the switches are what counts and
+    // anything else (--repo-only, --shell-dir and friends) rides along
     function install(): void {
-        const mine = root.choices.filter(c => !!c.flag).map(c => c.flag).concat(root.choices.filter(c => !!c.onFlag).map(c => c.onFlag));
-        let args = root.given.join(" ");
-        mine.forEach(f => args = args.replace(f, ""));
-        let out = args.split(" ").filter(a => a !== "");
-        // the add-ons are settled here, so whatever the command line said about
-        // them is dropped rather than fighting the switches
-        const kept = [];
-        for (let i = 0; i < out.length; i++) {
-            const a = out[i];
-            if (a === "--with" || a === "--without" || a === "--features") {
-                i++;
-                continue;
-            }
-            // an empty list loses its value on the way here, so what follows may be another flag
-            if (a === "--apps") {
-                if (!(out[i + 1] ?? "--").startsWith("--"))
-                    i++;
-                continue;
-            }
-            if (a.startsWith("--apps=") || a.startsWith("--features=") || a === "--install-deps" && out[i + 1]) {
-                if (a === "--install-deps")
-                    i++;
-                continue;
-            }
-            if (a.startsWith("--with=") || a.startsWith("--without=") || a === "--login-screen" || a === "--no-login-screen" || a === "--no-ping" || a === "--ping")
-                continue;
-            kept.push(a);
-        }
-        out = kept;
-        if (root.addonsOn.length > 0) {
-            out.push("--with");
-            out.push(root.addonsOn.join(","));
-        }
-        root.choices.forEach(c => {
-            if (!c.flag)
-                return;
-            if (root.isOn(c)) {
-                if (c.onFlag)
-                    out.push(c.onFlag);
-                return;
-            }
-            c.flag.split(" ").forEach(part => out.push(part));
-        });
-        // even when it is empty: without it the keybinds add-on picks a terminal itself
-        if (root.apps.length > 0) {
-            out.push("--apps");
-            out.push(root.appChoices.filter(c => !c.installed && root.isOn(c)).map(c => c.app).join(","));
-        }
-        // only when something was dropped: an untouched run leaves install-deps.sh
-        // on its own default, which is every group
-        if (root.featuresOff.length > 0) {
-            const on = root.features.filter(f => root.featuresOff.indexOf(f.id) === -1).map(f => f.id);
-            out.push("--features");
-            out.push(on.join(","));
-        }
-        if (root.modsOff.length > 0) {
-            // alwaysModules first: --modules replaces the default list outright,
-            // so anything left out of it is simply not built
-            const on = root.alwaysModules.concat(root.choices.filter(c => !!c.module && root.isOn(c)).map(c => c.module));
-            out.push("--modules");
-            out.push(on.join(";"));
-        }
-        if (!root.ping)
-            out.push("--no-ping");
+        const on = list => list.filter(c => !root.locked(c) && root.isOn(c)).map(c => c.id).join(",");
+        const out = root.given.concat(["--without", "all", "--with", on(root.addons), "--features", on(root.featureChoices), "--apps", on(root.appChoices), "--components", root.dotsOn ? on(root.componentChoices) : ""]);
+        out.push(root.ping ? "--ping" : "--no-ping");
         Install.start(out);
     }
 
@@ -392,80 +275,28 @@ ShellRoot {
         easing.type: Easing.OutCubic
     }
 
-    // the optional dependency groups install-deps.sh knows about
+    // everything install.sh asks, started off by the flags it was given
     Process {
         running: true
-        command: ["sh", "-c", "cd \"$1\" && ./install.sh --list-features", "sh", Install.src]
+        command: ["bash", Install.src + "/install.sh"].concat(root.given, ["--list-choices"])
 
         stdout: StdioCollector {
             onStreamFinished: {
-                root.features = this.text.split("\n").filter(l => l.indexOf("\t") !== -1).map(l => {
-                    const f = l.split("\t");
-                    return {
-                        "id": f[0],
-                        "label": f[1],
-                        "sub": f[2],
-                        "pkgs": f[3]
-                    };
-                });
-            }
-        }
-    }
-
-    // the apps install.sh knows about: command, label, summary, whether it is
-    // installed, whether the keybinds have nothing else to open in its place
-    Process {
-        running: true
-        command: ["sh", "-c", "cd \"$1\" && ./install.sh --list-apps", "sh", Install.src]
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.apps = this.text.split("\n").filter(l => l.indexOf("\t") !== -1).map(l => {
-                    const f = l.split("\t");
-                    return {
-                        "id": f[0],
-                        "label": f[1],
-                        "sub": f[2],
-                        "installed": f[3] === "1",
-                        "suggested": f[4] === "1"
-                    };
-                });
-            }
-        }
-    }
-
-    // the add-ons install.sh knows about: name, label, summary, what it writes
-    Process {
-        running: true
-        command: ["sh", "-c", "cd \"$1\" && ./install.sh --list-addons", "sh", Install.src]
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.addons = this.text.split("\n").filter(l => l.indexOf("\t") !== -1).map(l => {
-                    const f = l.split("\t");
-                    return {
-                        "addon": f[0],
-                        "icon": root.addonIcons[f[0]] ?? "add_circle",
-                        "label": f[1],
-                        "sub": f[2],
-                        "paths": f[3]
-                    };
-                });
-            }
-        }
-    }
-
-    // the same tests install.sh makes, so the switches can say what will happen
-    Process {
-        running: true
-        command: ["sh", "-c", "has() { if command -v pacman >/dev/null 2>&1; then pacman -Qq \"$1\"; else rpm -q --quiet \"$1\"; fi >/dev/null 2>&1; }; has quickshell-git && echo qsgit; for p in caelestia-shell caelestia-shell-git; do has \"$p\" && echo \"conflict:$p\"; done; t=\"\"; for f in /etc/sddm.conf /etc/sddm.conf.d/*.conf; do [ -f \"$f\" ] || continue; l=$(sed -n '/^\\[Theme\\]/,/^\\[/s/^[[:space:]]*Current=//p' \"$f\" | tail -1); [ -n \"$l\" ] && t=$l; done; [ -n \"$t\" ] && echo \"sddm:$t\""]
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const got = this.text.split("\n");
-                root.qsGit = got.indexOf("qsgit") !== -1;
-                root.conflict = (got.find(l => l.startsWith("conflict:")) || "").slice(9);
-                root.sddmTheme = (got.find(l => l.startsWith("sddm:")) || "").slice(5).trim();
+                const rows = this.text.split("\n").map(l => l.split("\t"));
+                root.offered = rows.filter(f => f.length === 8).map(f => ({
+                            "step": f[0],
+                            "id": f[1],
+                            "label": f[2],
+                            "sub": f[3],
+                            "on": f[4] === "1",
+                            "installed": f[5] === "1",
+                            "withDots": f[6] === "1",
+                            "auto": f[7] === "1"
+                        }));
+                root.conflict = rows.filter(f => f[0] === "conflict").map(f => f[1]).join(" and ");
+                root.pingDue = rows.some(f => f[0] === "ping");
+                root.loaded = root.offered.length > 0;
+                root.loadFailed = !root.loaded;
             }
         }
     }
@@ -504,7 +335,7 @@ ShellRoot {
             belt: root.beltBodies
             beltFrom: root.choices.length
             stage: Math.min(root.step, 1)
-            beltTitle: root.step === 2 ? "Apps" : "Features"
+            beltTitle: root.step === 2 ? "Apps" : root.step === 3 ? "Dotfiles extras" : "Features"
             focused: root.focused
             installing: root.running
             failed: Install.finished && !Install.ok
@@ -606,7 +437,7 @@ ShellRoot {
                         width: parent.width
                         // only a real warning earns room here now; the rows and the
                         // sky say what the install puts on without being told
-                        text: root.conflict !== "" ? root.conflict + " is installed and provides the same shell. The installer removes it first, and asks before it does." : ""
+                        text: root.loadFailed ? "Could not read the choices from install.sh. Run ./install.sh --terminal to see why." : root.conflict !== "" ? root.conflict + " is installed and provides the same shell. The installer removes it first, and asks before it does." : ""
                         visible: text !== ""
                         color: Theme.error
                         font.family: Theme.fontFamily
@@ -670,7 +501,7 @@ ShellRoot {
                         bottomLeftRadius: index === root.stepChoices.length - 1 ? round : tight
                         bottomRightRadius: index === root.stepChoices.length - 1 ? round : tight
                         color: root.focused === row.at ? Theme.bgHigh : Theme.bgTile
-                        opacity: row.locked && row.modelData.required !== true && !row.modelData.installed ? 0.5 : 1
+                        opacity: 1
 
                         MouseArea {
                             id: rowArea
@@ -718,7 +549,7 @@ ShellRoot {
                         Column {
                             anchors.left: rowIcon.right
                             anchors.leftMargin: Theme.dp(14)
-                            anchors.right: sw.left
+                            anchors.right: row.locked ? sw.left : rowSwitch.left
                             anchors.rightMargin: Theme.dp(12)
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Theme.dp(2)
@@ -733,10 +564,8 @@ ShellRoot {
 
                             Text {
                                 width: parent.width
-                                // a required row says why it is required; only a row
-                                // locked behind another switch explains that instead
-                                text: row.modelData.required === true || row.modelData.installed || !row.locked ? root.subOf(row.modelData) : row.modelData.needsText ?? ""
-                                color: row.modelData.module === "plugin" && !root.isOn(row.modelData) ? Theme.error : Theme.subtextDim
+                                text: root.subOf(row.modelData)
+                                color: Theme.subtextDim
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBodySm
                                 elide: Text.ElideRight
@@ -753,19 +582,20 @@ ShellRoot {
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.dp(22)
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: row.modelData.required === true || row.modelData.installed === true
-                            name: row.modelData.installed ? "check" : "lock"
+                            visible: row.locked
+                            name: row.modelData.required === true ? "lock" : "check"
                             size: Theme.dp(18)
                             color: Theme.subtextDim
                         }
 
                         Switch {
+                            id: rowSwitch
+
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.dp(16)
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: row.modelData.required !== true && !row.modelData.installed
+                            visible: !row.locked
                             checked: root.isOn(row.modelData)
-                            disabled: row.locked
                             onToggled: root.toggle(row.modelData)
                         }
                     }
@@ -793,7 +623,7 @@ ShellRoot {
                         anchors.rightMargin: Theme.dp(16)
                         anchors.verticalCenter: parent.verticalCenter
                         height: Math.max(Theme.dp(40), pingLabel.implicitHeight)
-                        visible: root.step === root.lastStep
+                        visible: root.pingDue && root.step === root.lastStep
 
                         Icon {
                             id: pingCheck
@@ -850,6 +680,7 @@ ShellRoot {
                             text: root.step < root.lastStep ? "Next" : "Install"
                             variant: "filled"
                             icon: root.step < root.lastStep ? "arrow_forward" : "download"
+                            disabled: !root.loaded
                             onClicked: root.continueInstall()
                         }
                     }

@@ -26,6 +26,8 @@ Singleton {
     property string reason: ""
     property var warnings: []
     property bool cancelled: false
+    // whether anything starts the shell at the next login
+    property bool autostarts: false
 
     // the question on screen, or null
     property var ask: null
@@ -43,6 +45,7 @@ Singleton {
         root.log = [];
         root.finished = false;
         root.cancelled = false;
+        root.autostarts = false;
         root.code = -1;
         root.reason = "";
         root.progress = 0;
@@ -145,6 +148,10 @@ Singleton {
         case "line":
             root.log = root.log.concat([ev.text]);
             root.lineLogged(ev.text);
+            break;
+        case "note":
+            if (ev.text === "autostarts")
+                root.autostarts = true;
             break;
         case "live":
             root.live = ev.text;

@@ -59,6 +59,7 @@ bash ./install.sh "$@"
 # weights are rough but ordered: deps dominate a first install, build a rebuild
 PHASES = [
     ("auth", "Asking for your password", 0.00),
+    ("questions", "Checking what is already here", 0.03),
     ("deps", "Installing dependencies", 0.04),
     ("configure", "Configuring the build", 0.55),
     ("build", "Building", 0.60),

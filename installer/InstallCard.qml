@@ -215,7 +215,7 @@ Item {
 
         Text {
             width: parent.width
-            text: card.elsewhere !== "" ? "This is " + card.elsewhere + ", not Hyprland. Log out and back into Hyprland to see the shell." : "Start it now, or it comes up by itself at your next login."
+            text: card.elsewhere !== "" ? "This is " + card.elsewhere + ", not Hyprland. Log out and back into Hyprland to see the shell." : Install.autostarts ? "Start it now, or it comes up by itself at your next login." : "Start it now. Nothing starts it at login yet: the end of the log says how, or run this again with the dotfiles switched on."
             color: Theme.subtext
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBodySm

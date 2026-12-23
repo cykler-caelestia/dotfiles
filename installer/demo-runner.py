@@ -141,8 +141,6 @@ class Demo:
         self.line("")
         self.line(f"Total Download Size:   {random.uniform(84, 96):.2f} MiB")
         self.line(f"Total Installed Size:  {random.uniform(310, 340):.2f} MiB", 0.3)
-        context = [f"Packages ({total}) quickshell-git  ftxui  qt6-declarative  …", "Total Download Size:   88.41 MiB"]
-        self.ask("yesno", ":: Proceed with installation? [Y/n]", default="y", context=context)
         self.line(":: Retrieving packages...", 0.3)
         span = (0.55 - 0.04) * 0.9
         for i, (name, ver) in enumerate(PACKAGES, 1):
@@ -209,6 +207,7 @@ class Demo:
             self.line("Login screen set to novae.", 0.3)
 
         self.wait(0.5)
+        self.emit("note", text="autostarts")
         self.phase("done", "Done", 1.0)
         self.emit("exit", code=0, reason="", cancelled=False, warnings=[])
 
