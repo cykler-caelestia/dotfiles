@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 #
-# runner.py -- runs cykler-caelestia's own install.sh in a pty, outside the
+# runner.py -- runs novae's own install.sh in a pty, outside the
 # shell, so a reload or a restart of the shell cannot take the install down
 # halfway through.
 #

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Render the cykler-caelestia theme for Obsidian.
+"""Render the novae theme for Obsidian.
 
 Reads the live scheme at $XDG_STATE_HOME/caelestia/scheme.json (defaults to
 ~/.local/state/caelestia/scheme.json) and installs a full Material You theme
-into every registered vault at <vault>/.obsidian/themes/cykler-caelestia/,
+into every registered vault at <vault>/.obsidian/themes/novae/,
 then selects it in appearance.json. It supersedes the old `caelestia` colour
 snippet, which gets disabled. Safe to re-run; follows the wallpaper via the
 caelestia theme.postHook in ~/.config/caelestia/config.json.
@@ -17,7 +17,7 @@ import pathlib
 HOME = pathlib.Path.home()
 SCHEME = pathlib.Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "caelestia" / "scheme.json"
 OBSIDIAN_JSON = HOME / ".config/obsidian/obsidian.json"
-THEME_NAME = "cykler-caelestia"
+THEME_NAME = "novae"
 OLD_SNIPPET = "caelestia"
 VERSION = "1.0.0"
 
@@ -29,7 +29,7 @@ MANIFEST = {
     "authorUrl": "",
 }
 
-TEMPLATE = """/* cykler-caelestia - Material You theme for Obsidian
+TEMPLATE = """/* novae - Material You theme for Obsidian
  * Generated from ~/.local/state/caelestia/scheme.json - do not edit by hand.
  * Regenerate with: python3 ~/.config/obsidian/render.py
  * scheme: {name} / {variant} / {mode}

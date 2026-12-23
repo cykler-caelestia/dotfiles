@@ -1,8 +1,8 @@
 version = 1
 
-# Neither the shell nor the cli is here. install.sh builds the shell from cykler-caelestia/shell,
+# Neither the shell nor the cli is here. install.sh builds the shell from novae-dots/shell,
 # which installs the same files as the AUR caelestia-shell package and would conflict with it, and
-# install-deps.sh builds caelestia-lib and the cli from cykler-caelestia/lib and cykler-caelestia/cli,
+# install-deps.sh builds caelestia-lib and the cli from novae-dots/lib and novae-dots/cli,
 # which the AUR caelestia-lib and caelestia-cli packages (upstream's builds) would conflict with too.
 packages = []
 

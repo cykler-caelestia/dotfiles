@@ -4,7 +4,7 @@
 # which clones and builds the shell itself.
 #
 # Usage (from anywhere, needs nothing checked out first):
-#   curl -fsSL https://raw.githubusercontent.com/cykler-caelestia/dotfiles/main/bootstrap.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/novae-dots/dotfiles/main/bootstrap.sh | bash
 #
 # Pass install.sh's own flags through after --:
 #   curl -fsSL .../bootstrap.sh | bash -s -- -y
@@ -17,9 +17,13 @@
 
 set -euo pipefail
 
-REPO_URL="https://github.com/cykler-caelestia/dotfiles.git"
-# not cykler-caelestia: that is where install.sh puts the shell
-DEST="cykler-caelestia-dotfiles"
+REPO_URL="https://github.com/novae-dots/dotfiles.git"
+# not novae: that is where install.sh puts the shell
+DEST="novae-dotfiles"
+# an earlier run's copy, from before the project was renamed
+if [[ ! -e $DEST && -d cykler-caelestia-dotfiles/.git ]]; then
+    DEST="cykler-caelestia-dotfiles"
+fi
 
 # Same checks install.sh itself makes, done here too so a clone (the assets folder alone
 # makes this a real download) isn't wasted on a machine that was going to fail anyway.

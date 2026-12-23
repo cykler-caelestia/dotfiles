@@ -14,7 +14,7 @@ Singleton {
     readonly property string src: Qt.resolvedUrl("..").toString().replace("file://", "").replace(/\/$/, "")
     // the shell's checkout, which install.sh fetches before it opens this window: the font and the
     // screenshots are the shell's, so they are read from there rather than kept twice
-    readonly property string shellDir: Quickshell.env("CAELESTIA_SHELL_DIR") || `${Quickshell.env("HOME")}/cykler-caelestia`
+    readonly property string shellDir: Quickshell.env("CAELESTIA_SHELL_DIR") || `${Quickshell.env("HOME")}/novae`
 
     // "" idle, else the phase the runner last reported
     property string phase: ""

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# install.sh — full first-time install of cykler-caelestia (Arch Linux or Fedora): the
-# shell, built from a checkout of cykler-caelestia/shell, and these dotfiles around it
+# install.sh — full first-time install of novae (Arch Linux or Fedora): the
+# shell, built from a checkout of novae-dots/shell, and these dotfiles around it
 #
 # Usage:
 #   ./install.sh                        # install dependencies, then build and install;
@@ -21,7 +21,7 @@
 #   ./install.sh --list-addons          # what the add-ons are, one per line
 #   ./install.sh --apps foot,firefox    # also install these apps ('all', or '' for none)
 #   ./install.sh --list-apps            # what the apps are, one per line
-#   ./install.sh --shell-dir DIR        # where the shell checkout is (default ~/cykler-caelestia)
+#   ./install.sh --shell-dir DIR        # where the shell checkout is (default ~/novae)
 #   ./install.sh --components zen,obsidian  # optional dotfiles components ("" for none)
 #   ./install.sh --features ocr,fonts   # only these optional dependency groups
 #   ./install.sh --features ''          # required dependencies only
@@ -36,12 +36,20 @@
 
 set -euo pipefail
 
-SHELL_URL="https://github.com/cykler-caelestia/shell.git"
-DOTS_URL="https://github.com/cykler-caelestia/dotfiles.git"
-PLUGINS_URL="https://github.com/cykler-caelestia/plugins.git"
+SHELL_URL="https://github.com/novae-dots/shell.git"
+DOTS_URL="https://github.com/novae-dots/dotfiles.git"
+PLUGINS_URL="https://github.com/novae-dots/plugins.git"
 # the shell looks for its checkout here when nothing else says where it is
-SHELL_DIR="${CAELESTIA_SHELL_DIR:-$HOME/cykler-caelestia}"
-PLUGINS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia/plugins"
+SHELL_DIR="${CAELESTIA_SHELL_DIR:-$HOME/novae}"
+PLUGINS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/novae/plugins"
+# installs from before the project was renamed from cykler-caelestia keep the folders they have
+if [[ -z ${CAELESTIA_SHELL_DIR:-} && ! -e $SHELL_DIR && -f $HOME/cykler-caelestia/scripts/shell-update.sh ]]; then
+    SHELL_DIR="$HOME/cykler-caelestia"
+fi
+OLD_PLUGINS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia/plugins"
+if [[ ! -d $PLUGINS_DIR/.git && -d $OLD_PLUGINS_DIR/.git ]]; then
+    PLUGINS_DIR="$OLD_PLUGINS_DIR"
+fi
 # --list-* need the shell's helpers, so they run once every flag (--shell-dir too) is read
 LIST=""
 # optional components of manifest.toml for caelestia install; unset asks, when it can
@@ -89,7 +97,7 @@ addon_summary() {
 # what it writes that the shell's own install would not
 addon_paths() {
     case "$1" in
-        login-screen) echo "/usr/share/sddm/themes/cykler-caelestia, /etc/sddm.conf.d, /etc/systemd/system/caelestia-sddm-net.{service,timer}" ;;
+        login-screen) echo "/usr/share/sddm/themes/novae, /etc/sddm.conf.d, /etc/systemd/system/caelestia-sddm-net.{service,timer}" ;;
         keybinds) echo "~/.config (what it replaces is backed up to ~/.local/state/caelestia/backups first), ~/.config/caelestia/dots.json and config.json" ;;
         wormhole) echo "~/.local/bin/wormhole, ~/.local/share/xdg-desktop-portal, ~/.config/xdg-desktop-portal/portals.conf" ;;
         *) echo "" ;;
@@ -559,7 +567,7 @@ addon_run() {
         login-screen)
             echo "==> Installing the sddm theme"
             install_sddm
-            # the theme is in cykler-caelestia/plugins, kept in a checkout of its own
+            # the theme is in novae-dots/plugins, kept in a checkout of its own
             if [[ -d $PLUGINS_DIR/.git ]]; then
                 git -C "$PLUGINS_DIR" pull --ff-only --quiet ||
                     echo "==> Could not update the plugins checkout; using the one already there."
@@ -1088,7 +1096,7 @@ fi
 # CMakeLists.txt reads the version from `git describe --tags`, which fails
 # on clones without tags, so fall back to a fixed one.
 phase configure
-cmake_args=(-B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ -DDISTRIBUTOR=cykler-caelestia)
+cmake_args=(-B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ -DDISTRIBUTOR=novae)
 [[ -n "$MODULES" ]] && cmake_args+=(-DENABLE_MODULES="$MODULES")
 git describe --tags --abbrev=0 &>/dev/null || cmake_args+=(-DVERSION=0.0.0)
 # and from `git rev-parse HEAD`, which fails outright on a source download with no .git
@@ -1116,7 +1124,7 @@ sudo cmake --install build
 # --- Checkout path ---
 # The Update page and the Shell priority fix run a script from the checkout this build came
 # from, and neither can guess where that is: it is wherever you cloned it, not a fixed place.
-# Both fall back to ~/cykler-caelestia or ~/Documents/Github/cykler-caelestia, which misses any other clone, and
+# Both fall back to ~/novae or ~/Documents/Github/novae, which misses any other clone, and
 # say the repository path is wrong when the script is not there. So write the path down once,
 # here, where it is known for certain.
 record_repo_path() {

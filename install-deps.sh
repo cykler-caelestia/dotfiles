@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# install-deps.sh — installs build and runtime dependencies for cykler-caelestia
+# install-deps.sh — installs build and runtime dependencies for novae
 #
 # Usage:
 #   ./install-deps.sh                    # everything, asking before each step
@@ -15,7 +15,7 @@
 # and builds what neither has from source; see scripts/fedora-build.sh.
 #
 # On both, caelestia-lib and the cli (the `caelestia` command) are built from this
-# fork's own repos, cykler-caelestia/lib and cykler-caelestia/cli, the way install.sh
+# fork's own repos, novae-dots/lib and novae-dots/cli, the way install.sh
 # builds the shell. The AUR caelestia-lib and caelestia-cli are upstream's builds,
 # which install the same files, so they are removed first if they are there.
 #
@@ -48,7 +48,11 @@ LIST_FEATURES="${LIST_FEATURES:-false}"
 REBUILD_LIBCAVA="${REBUILD_LIBCAVA:-false}"
 # The distro and build helpers are the shell's, from its checkout (install.sh clones it first
 # and says where). Run on its own, this looks where install.sh would have put it.
-SHELL_SCRIPTS="${CAELESTIA_SHELL_DIR:-$HOME/cykler-caelestia}/scripts"
+SHELL_SCRIPTS="${CAELESTIA_SHELL_DIR:-$HOME/novae}/scripts"
+# a checkout from before the project was renamed from cykler-caelestia
+if [[ -z ${CAELESTIA_SHELL_DIR:-} && ! -f $SHELL_SCRIPTS/distro.sh && -f $HOME/cykler-caelestia/scripts/distro.sh ]]; then
+    SHELL_SCRIPTS="$HOME/cykler-caelestia/scripts"
+fi
 if [[ ! -f $SHELL_SCRIPTS/distro.sh ]]; then
     echo "install-deps.sh: the shell's checkout is not at ${SHELL_SCRIPTS%/scripts}. Run ./install.sh, which clones it," >&2
     echo "                 or set CAELESTIA_SHELL_DIR to where it is." >&2
@@ -206,9 +210,9 @@ fi
 # build finds the lib with find_package and where the AUR packages would have
 # put them. Each is kept in a checkout of its own, like the plugins, and brought
 # up to date on the next run when it is clean, so a rerun builds what is current.
-CAELESTIA_LIB_URL=https://github.com/cykler-caelestia/lib.git
-CAELESTIA_CLI_URL=https://github.com/cykler-caelestia/cli.git
-CAELESTIA_SRC_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia"
+CAELESTIA_LIB_URL=https://github.com/novae-dots/lib.git
+CAELESTIA_CLI_URL=https://github.com/novae-dots/cli.git
+CAELESTIA_SRC_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/novae"
 # ftxui from source, for where no package has 7 or newer (Fedora, or Arch with
 # --repo-only). Into /usr/local, so it never steps on a package's files
 CAELESTIA_FTXUI_VER=7.0.3
@@ -243,7 +247,7 @@ caelestia_cmake_install() {
     local dir=$1
     shift
     local args=(-S "$dir" -B "$dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-        -DDISTRIBUTOR=cykler-caelestia "$@")
+        -DDISTRIBUTOR=novae "$@")
     git -C "$dir" describe --tags --abbrev=0 &>/dev/null || args+=(-DVERSION=0.0.0)
     cmake "${args[@]}" && cmake --build "$dir/build" && sudo cmake --install "$dir/build"
 }
@@ -266,7 +270,7 @@ caelestia_ftxui_ok() {
 
 caelestia_build_ftxui() {
     local tmp rc
-    tmp=$(mktemp -d "${TMPDIR:-/tmp}/cykler-caelestia-build.XXXXXX")
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/novae-build.XXXXXX")
     echo "==> Building ftxui $CAELESTIA_FTXUI_VER, which the cli needs and no package here has new enough"
     (
         set -e
@@ -315,6 +319,10 @@ caelestia_remove_old_cli() {
 # Everything above, in order: the lib first, since the cli (and the shell) build against it
 caelestia_build_cli_stack() {
     local src_lib="$CAELESTIA_SRC_DIR/lib" src_cli="$CAELESTIA_SRC_DIR/cli"
+    # checkouts from before the rename are used where they are
+    local old_src="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia"
+    if [[ ! -d $src_lib/.git && -d $old_src/lib/.git ]]; then src_lib="$old_src/lib"; fi
+    if [[ ! -d $src_cli/.git && -d $old_src/cli/.git ]]; then src_cli="$old_src/cli"; fi
     caelestia_remove_old_cli || {
         echo "==> Kept them, so caelestia-lib and the cli were not built. The shell will not build without the lib."
         return 1
@@ -337,7 +345,7 @@ caelestia_build_cli_stack() {
 caelestia_offer_cli_stack() {
     echo
     echo "==> caelestia-lib and the cli (the \`caelestia\` command) are built from source, from"
-    echo "    cykler-caelestia/lib and cykler-caelestia/cli. The shell builds against the lib,"
+    echo "    novae-dots/lib and novae-dots/cli. The shell builds against the lib,"
     echo "    so neither is optional."
     if confirm "Build and install them now?"; then
         caelestia_build_cli_stack ||

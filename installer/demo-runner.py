@@ -169,7 +169,7 @@ class Demo:
                      "-- Found PkgConfig: /usr/bin/pkg-config (found version \"2.5.1\")",
                      "-- Checking for modules 'libpipewire-0.3;aubio;libcava'", "--   Found libpipewire-0.3, version 1.4.9",
                      "--   Found aubio, version 0.4.9", "--   Found libcava, version 0.10.4", "-- Configuring done (1.8s)",
-                     "-- Generating done (0.1s)", f"-- Build files have been written to: {HOME}/cykler-caelestia/build"):
+                     "-- Generating done (0.1s)", f"-- Build files have been written to: {HOME}/novae/build"):
             self.line(text, 0.22)
 
         # --- build
@@ -204,9 +204,9 @@ class Demo:
 
         for addon in addons:
             self.phase(f"addon:{addon}", "Installing the " + addon.replace("-", " "), 0.96)
-            self.line("Installing the login screen theme to /usr/share/sddm/themes/cykler-caelestia", 0.4)
+            self.line("Installing the login screen theme to /usr/share/sddm/themes/novae", 0.4)
             self.line("Created symlink '/etc/systemd/system/timers.target.wants/caelestia-sddm-net.timer'.", 0.4)
-            self.line("Login screen set to cykler-caelestia.", 0.3)
+            self.line("Login screen set to novae.", 0.3)
 
         self.wait(0.5)
         self.phase("done", "Done", 1.0)

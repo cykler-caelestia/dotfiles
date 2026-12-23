@@ -1,8 +1,8 @@
-<h1 align=center>cykler-caelestia dotfiles</h1>
+<h1 align=center>novae dotfiles</h1>
 
 <div align=center>
 
-Everything around [the shell](https://github.com/cykler-caelestia/shell) in one install: the
+Everything around [the shell](https://github.com/novae-dots/shell) in one install: the
 Hyprland config with a key for every shell feature, the terminal and editor configs, and themes for
 your other apps that follow the shell's colours.
 
@@ -14,10 +14,10 @@ tied to one machine: monitors, your own keybinds and the shell's settings live i
 
 | Repo | What it is |
 |---|---|
-| [shell](https://github.com/cykler-caelestia/shell) | The shell itself, built from source by the installer here |
-| [cli](https://github.com/cykler-caelestia/cli) | The `caelestia` command, which deploys and updates these dotfiles |
-| [lib](https://github.com/cykler-caelestia/lib) | caelestia-lib, the C++ library the cli and the shell's plugin are built on |
-| [plugins](https://github.com/cykler-caelestia/plugins) | Add-ons outside the shell, such as the SDDM login screen |
+| [shell](https://github.com/novae-dots/shell) | The shell itself, built from source by the installer here |
+| [cli](https://github.com/novae-dots/cli) | The `caelestia` command, which deploys and updates these dotfiles |
+| [lib](https://github.com/novae-dots/lib) | caelestia-lib, the C++ library the cli and the shell's plugin are built on |
+| [plugins](https://github.com/novae-dots/plugins) | Add-ons outside the shell, such as the SDDM login screen |
 
 ## Installation
 
@@ -25,12 +25,12 @@ tied to one machine: monitors, your own keybinds and the shell's settings live i
 family) and Fedora 45 or newer, running Hyprland on Wayland.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/cykler-caelestia/dotfiles/main/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/novae-dots/dotfiles/main/bootstrap.sh | bash
 ```
 
-That clones this repo into `./cykler-caelestia-dotfiles` and runs `install.sh`, which:
+That clones this repo into `./novae-dotfiles` and runs `install.sh`, which:
 
-1. clones the shell into `~/cykler-caelestia` (or `--shell-dir`), or brings a clean checkout there up to date,
+1. clones the shell into `~/novae` (or `--shell-dir`), or brings a clean checkout there up to date,
 2. installs the dependencies, builds caelestia-lib and the cli from their repos, then builds and installs
    the shell from that checkout,
 3. with `--with keybinds`, installs these dotfiles through `caelestia install`.
@@ -39,8 +39,8 @@ On an account that still has Hyprland's stock config it offers step 3 by itself.
 after `--`, e.g. `curl -fsSL .../bootstrap.sh | bash -s -- -y`, or clone and run it by hand:
 
 ```sh
-git clone https://github.com/cykler-caelestia/dotfiles.git cykler-caelestia-dotfiles
-cd cykler-caelestia-dotfiles
+git clone https://github.com/novae-dots/dotfiles.git novae-dotfiles
+cd novae-dotfiles
 ./install.sh
 ```
 
@@ -70,13 +70,13 @@ the shell is in, `./install.sh --gui` opens the window for add-ons, the login th
 |---|---|
 | `--with keybinds` | These dotfiles, through `caelestia install` (what it replaces in `~/.config` is backed up to `~/.local/state/caelestia/backups` first) |
 | `--components zen,obsidian` | Which optional parts of the dotfiles to add (`''` for none) |
-| `--with login-screen` | sddm and the [login theme](https://github.com/cykler-caelestia/plugins), in your colours |
+| `--with login-screen` | sddm and the [login theme](https://github.com/novae-dots/plugins), in your colours |
 | `--with wormhole` | AstraSuite's Material 3 desktop portals, built into `~/.local` |
 | `--apps foot,firefox` | Ordinary apps to install along with the shell (`--list-apps` for the list) |
 | `--features ocr,fonts` | Only these optional dependency groups (`--list-features` for the list) |
 | `--install-deps false` | Skip the dependencies, if you already have them |
 | `--repo-only` | Skip AUR packages, and on Fedora the source builds (caelestia-lib and the cli are still built) |
-| `--shell-dir DIR` | Keep the shell's checkout somewhere other than `~/cykler-caelestia` |
+| `--shell-dir DIR` | Keep the shell's checkout somewhere other than `~/novae` |
 | `-y` | Skip the prompts |
 
 Every question comes first, then the rest runs on its own: sudo is asked for once and kept fresh,
@@ -107,14 +107,14 @@ after any hook you already have there):
 |---|---|---|
 | `fastfetch` | yes | fastfetch, plus `caelestia-fetch`, an animated galaxy beside it |
 | `browsers` | yes | Firefox and Zen: the toolbar, tabs and new tab page in every profile |
-| `obsidian` | no | A `cykler-caelestia` theme in every Obsidian vault |
+| `obsidian` | no | A `novae` theme in every Obsidian vault |
 | `youtube-music` | no | A `caelestia.css` theme for YouTube Music (pick it in its settings) |
 
 ## Updating
 
 The shell updates itself from *Settings → Updates*, which pulls, rebuilds and restarts it from its
 checkout. For the dotfiles, use `caelestia update`, which updates the system and reapplies them.
-caelestia-lib and the cli are built from their checkouts in `~/.local/share/cykler-caelestia`; rerunning
+caelestia-lib and the cli are built from their checkouts in `~/.local/share/novae`; rerunning
 `./install-deps.sh` brings them up to date and rebuilds them.
 
 ## Configuring
@@ -160,7 +160,7 @@ You can read more about configuring Hyprland on their [wiki](https://wiki.hypr.l
 
 ### Additional configuration
 
-Caelestia is a multifaceted ecosystem comprising the dotfiles (this repo), the [shell][shell-repo], and the [CLI][cli-repo].
+Novae is a multifaceted ecosystem comprising the dotfiles (this repo), the [shell][shell-repo], and the [CLI][cli-repo].
 The shell’s configuration is managed by `~/.config/caelestia/shell.json`, which modifies the shell’s behavior.
 The CLI config file (`~/.config/caelestia/config.json`) lets you adjust the CLI’s theming, default apps, paths and
 handling of special workspaces (`toggles`). The CLI used to read `~/.config/caelestia/cli.json`; the first
@@ -344,5 +344,5 @@ overview and the notification popout. All the keys above can be changed on the K
 | `Ctrl + Super + Alt + R`   | Restart shell |
 | `Ctrl + Super + Shift + R` | Kill shell    |
 
-[shell-repo]: https://github.com/cykler-caelestia/shell
-[cli-repo]: https://github.com/cykler-caelestia/cli
+[shell-repo]: https://github.com/novae-dots/shell
+[cli-repo]: https://github.com/novae-dots/cli

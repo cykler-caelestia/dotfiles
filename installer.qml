@@ -286,7 +286,7 @@ ShellRoot {
         if (c.installed)
             return "Already installed";
         if (c.addon === "login-screen")
-            return root.sddmTheme === "" ? "Installs the SDDM theme, from your next login" : root.sddmTheme === "cykler-caelestia" ? "Updates the SDDM theme you already have" : "Replaces " + root.sddmTheme + " as your SDDM theme";
+            return root.sddmTheme === "" ? "Installs the SDDM theme, from your next login" : ["novae", "cykler-caelestia"].includes(root.sddmTheme) ? "Updates the SDDM theme you already have" : "Replaces " + root.sddmTheme + " as your SDDM theme";
         if (c.flag === "--repo-only" && !root.qsGit && root.isOn(c))
             return "Installs quickshell-git, which the shell needs";
         if (c.module === "plugin" && !root.isOn(c))
@@ -477,7 +477,7 @@ ShellRoot {
         readonly property int maxHeight: Math.max(Theme.dp(420), win.screenHeight - Theme.dp(80))
         readonly property int naturalHeight: header.implicitHeight + Theme.dp(6) + root.maxListHeight + Theme.dp(6) + Theme.dp(64) + Theme.dp(64)
 
-        title: "Install cykler-caelestia"
+        title: "Install novae"
         implicitHeight: Math.min(win.naturalHeight, win.maxHeight)
         implicitWidth: Math.max(side.width + Theme.dp(44), Math.min(side.width + Theme.dp(44) + Math.round((win.implicitHeight - Theme.dp(32) - sky.footHeight) * 16 / 9), (win.screen ? win.screen.width : 1920) - Theme.dp(80)))
         // one size: Hyprland floats a window that cannot be resized
@@ -588,7 +588,7 @@ ShellRoot {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "cykler-caelestia"
+                            text: "novae"
                             color: Theme.text
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontHeadlineLg
