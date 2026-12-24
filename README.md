@@ -281,7 +281,7 @@ You can find more information on configuring the shell and the CLI in their resp
 | `Super + T`      | Terminal (default: foot)              |
 | `Super + W`      | Browser (default: firefox)            |
 | `Super + C`      | Editor (default: codium)              |
-| `Super + E`      | File explorer (Atlas, else thunar)    |
+| `Super + E`      | File explorer (Atlas)                 |
 | `Ctrl + Alt + V` | Audio settings (default: pwvucontrol) |
 
 ---

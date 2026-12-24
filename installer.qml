@@ -70,7 +70,6 @@ ShellRoot {
             "atlas": "folder_special",
             "foot": "terminal",
             "firefox": "language",
-            "thunar": "folder",
             "codium": "code",
             "pwvucontrol": "volume_up",
             "btop": "monitoring",

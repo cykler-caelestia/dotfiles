@@ -144,7 +144,6 @@ APPS=(
     "atlas|Atlas file manager|Recommended, in the shell's colours, on Super + E|fileExplorer||astra-atlas|source"
     "foot|Foot|The terminal, on Super + T|terminal|foot||foot"
     "firefox|Firefox|The web browser, on Super + W|browser|firefox||firefox"
-    "thunar|Thunar|A plainer file manager, on Super + E where Atlas is not installed|fileExplorer|thunar||Thunar"
     "codium|VSCodium|The code editor, on Super + C|editor|vscodium|vscodium-bin|"
     "pwvucontrol|Volume control|Outputs, inputs and app volumes, on Ctrl + Alt + V|audioSettings|pwvucontrol|pwvucontrol|pavucontrol"
     "btop|btop|A system monitor for the terminal||btop||btop"
@@ -661,7 +660,7 @@ with open(out_path, "w") as f:
 PY2
 }
 
-# The config's keys start foot, firefox, codium, thunar and pwvucontrol, and a fresh install
+# The config's keys start foot, firefox, codium, atlas and pwvucontrol, and a fresh install
 # seldom has all of them, so Super+T and the rest do nothing at all. Where one is missing and
 # something that does the same job is installed, hypr-vars.lua (the config's own place for
 # this) points the key at that instead. Only a hypr-vars.lua that is not there yet, or still
@@ -670,7 +669,7 @@ pick_default_apps() {
     local vars=$1 out=$2 key def found lines="" missing=""
     [[ -f $vars ]] || return 0
     if [[ -s $out ]] && [[ $(tr -d '[:space:]' < "$out") != "return{}" ]]; then
-        if [[ " ${WANTED_APPS[*]+"${WANTED_APPS[*]}"} " == *" atlas "* ]] && atlas_installed && ! grep -q '"atlas"' "$out"; then
+        if [[ " ${WANTED_APPS[*]+"${WANTED_APPS[*]}"} " == *" atlas "* ]] && atlas_installed && grep -q 'fileExplorer' "$out" && ! grep -q '"atlas"' "$out"; then
             echo "==> Your own $out is left alone. For Atlas on Super + E, add: fileExplorer = \"atlas\","
         fi
         return 0
@@ -678,13 +677,7 @@ pick_default_apps() {
     for key in "${KEY_APPS[@]%%|*}"; do
         def=$(sed -n "s/^[[:space:]]*$key[[:space:]]*=[[:space:]]*\"\([^\" ]*\).*/\1/p" "$vars" | head -n1)
         [[ -n $def ]] || continue
-        # Atlas is the one these dotfiles recommend, but the config itself still names thunar, so
-        # that an update does not point the key at something that was never installed
-        if [[ $key == fileExplorer ]] && atlas_installed; then
-            lines+="    $key = \"atlas\",\n"
-            continue
-        fi
-        command -v "$def" >/dev/null && continue
+        app_runs "$def" && continue
         found=$(key_app_found "$key")
         if [[ -n $found ]]; then
             lines+="    $key = \"$found\",\n"

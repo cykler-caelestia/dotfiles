@@ -7,7 +7,6 @@ hypr
 micro
 spicetify
 starship
-thunar
 uwsm
 vscode
 zed

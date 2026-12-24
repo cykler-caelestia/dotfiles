@@ -178,7 +178,7 @@ dest = "$XDG_CONFIG_HOME/micro"
 [[groups]]
 name = "apps"
 label = "Apps"
-default = ["firefox", "thunar"]
+default = ["firefox"]
 
 [[groups.members]]
 name = "firefox"
@@ -192,13 +192,6 @@ dest = "$HOME/.mozilla/firefox/*.default*/chrome/userChrome.css"
 [[groups.members.entries]]
 src = "firefox/user.js"
 dest = "$HOME/.mozilla/firefox/*.default*/user.js"
-
-[[groups.members]]
-name = "thunar"
-packages = ["thunar"]
-[[groups.members.entries]]
-src = "thunar"
-dest = "$XDG_CONFIG_HOME/Thunar"
 
 [[groups]]
 name = "themes"
