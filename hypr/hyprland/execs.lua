@@ -2,6 +2,10 @@ local vars = require("variables")
 local fn   = require("utils.functions")
 
 hl.on("hyprland.start", function()
+    -- The systemd side of the session, which the desktop portals wait for. A no-op where it is already up
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE; " ..
+        "systemctl --user daemon-reload; systemctl --user start hyprland-session.target")
+
     -- Keyring (the shell is the polkit agent, so no other one is started)
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
 
@@ -18,7 +22,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("gsettings set org.gnome.desktop.interface cursor-size " .. vars.cursorSize)
 
     -- Location provider and night light
-    hl.exec_cmd("/usr/lib/geoclue-2.0/demos/agent")
+    hl.exec_cmd("for d in lib libexec; do [ -x /usr/$d/geoclue-2.0/demos/agent ] && exec /usr/$d/geoclue-2.0/demos/agent; done")
     hl.exec_cmd("sleep 1 && gammastep")
 
     -- Forward bluetooth media commands to MPRIS

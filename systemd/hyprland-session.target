@@ -1,0 +1,9 @@
+# Arch's hyprland package has this and Fedora's does not. Without it nothing starts
+# graphical-session.target, and Fedora's desktop portal (file pickers, screen sharing) refuses to
+# run outside one.
+[Unit]
+Description=Hyprland session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+PropagatesStopTo=graphical-session.target

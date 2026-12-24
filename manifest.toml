@@ -69,6 +69,9 @@ hooks.post_update = [
 [[groups.members.entries]]
 src = "hypr"
 dest = "$XDG_CONFIG_HOME/hypr"
+[[groups.members.entries]]
+src = "systemd/hyprland-session.target"
+dest = "$XDG_CONFIG_HOME/systemd/user/hyprland-session.target"
 
 [[groups.members]]
 name = "auth"
