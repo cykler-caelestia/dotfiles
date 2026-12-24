@@ -704,11 +704,11 @@ install_icons() {
     caelestia_pkg_installed papirus-icon-theme || caelestia_pkg_install_quiet papirus-icon-theme ||
         echo "WARNING: papirus-icon-theme was not installed, so app icons will be missing."
 
-    if ! caelestia_pkg_installed qtengine; then
-        if [[ $(caelestia_distro) == fedora ]]; then
-            echo "WARNING: Fedora does not package qtengine, which the config takes its Qt icons from."
-            echo "         Until it is built from https://github.com/kossLAN/qtengine, app icons can be missing."
-        elif $REPO_ONLY; then
+    if [[ $(caelestia_distro) == fedora ]]; then
+        novae_fedora_build qtengine ||
+            echo "WARNING: qtengine did not build, so app icons can be missing. Run the installer again to retry."
+    elif ! caelestia_pkg_installed qtengine; then
+        if $REPO_ONLY; then
             echo "WARNING: qtengine is only in the AUR, which --repo-only leaves out. App icons will be missing until it is installed."
         else
             caelestia_aur_install_quiet qtengine ||
@@ -800,6 +800,10 @@ install_keybinds() {
     fi
     backups="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/backups/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$backups"
+    # caelestia install brings the packages these configs are for on Arch only
+    if [[ $DISTRO == fedora ]]; then
+        novae_fedora_packages "$SRC/manifest.toml" "$dots_config"
+    fi
     echo "==> Installing the dotfiles with caelestia install"
     if ! (cd "$backups" && caelestia install --config "$dots_config" --noconfirm); then
         rm -f "$dots_config"
@@ -1387,6 +1391,8 @@ cd "$SHELL_DIR"
 
 # shellcheck source=/dev/null
 source "$SHELL_DIR/scripts/distro.sh"
+# shellcheck source=scripts/fedora-packages.sh
+source "$SRC/scripts/fedora-packages.sh"
 DISTRO=$(caelestia_distro)
 [[ -n $DISTRO ]] || { caelestia_unsupported_msg >&2; exit 1; }
 
