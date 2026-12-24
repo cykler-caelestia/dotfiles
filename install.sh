@@ -851,10 +851,15 @@ install_sddm() {
     fi
 
     # only one display manager can own the seat, and a second one that is on
-    # steals the boot before this one is reached
+    # steals the boot before this one is reached. Whichever is on holds the
+    # display-manager.service link, whatever it is called (Fedora KDE's is plasmalogin)
     local other
-    other=$(systemctl list-unit-files --type=service --no-legend 2>/dev/null |
-        awk '$1 ~ /^(gdm|lightdm|ly|greetd)\.service$/ && $2 == "enabled" { print $1 }')
+    other=$(basename "$(readlink /etc/systemd/system/display-manager.service)" 2>/dev/null) || other=""
+    [[ $other == sddm.service ]] && other=""
+    if [[ -z $other ]]; then
+        other=$(systemctl list-unit-files --type=service --no-legend 2>/dev/null |
+            awk '$1 ~ /^(gdm|lightdm|ly|greetd|plasmalogin)\.service$/ && $2 == "enabled" { print $1; exit }')
+    fi
     if [[ -n $other ]]; then
         echo "==> $other is already the display manager, so sddm is left switched off"
         echo "    To switch to it: sudo systemctl disable $other && sudo systemctl enable sddm"
