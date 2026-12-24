@@ -738,7 +738,7 @@ enable_service() {
     [[ $(systemctl is-enabled "$unit" 2>/dev/null) == disabled ]] || return 0
     if [[ $1 == NetworkManager ]]; then
         other=$(systemctl list-unit-files --type=service --state=enabled --no-legend 2>/dev/null |
-            awk '$1 ~ /^(systemd-networkd|iwd|dhcpcd|connman|netctl|wpa_supplicant|networking)[@.-]/ { print $1; exit }')
+            awk '$1 ~ /^(systemd-networkd|iwd|dhcpcd|connman|netctl|wpa_supplicant|networking)[@.-]/ && !n++ { print $1 }') || true
         if [[ -n $other ]]; then
             echo "==> $other already runs the network, so NetworkManager is left switched off."
             echo "    The shell's network controls need it. To switch: sudo systemctl disable --now $other && sudo systemctl enable --now NetworkManager"
@@ -855,7 +855,7 @@ install_sddm() {
     [[ $other == sddm.service ]] && other=""
     if [[ -z $other ]]; then
         other=$(systemctl list-unit-files --type=service --no-legend 2>/dev/null |
-            awk '$1 ~ /^(gdm|lightdm|ly|greetd|plasmalogin)\.service$/ && $2 == "enabled" { print $1; exit }')
+            awk '$1 ~ /^(gdm|lightdm|ly|greetd|plasmalogin)\.service$/ && $2 == "enabled" && !n++ { print $1 }') || true
     fi
     if [[ -n $other ]]; then
         echo "==> $other is already the display manager, so sddm is left switched off"
