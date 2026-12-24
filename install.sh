@@ -410,8 +410,8 @@ list_choices() {
     for step in addons features apps components; do
         choice_rows "$step"
     done
-    for pkg in caelestia-shell caelestia-shell-git; do
-        caelestia_pkg_installed "$pkg" && printf 'conflict\t%s\n' "$pkg"
+    for pkg in caelestia-shell caelestia-shell-git novae-shell; do
+        caelestia_pkg_installed_exact "$pkg" && printf 'conflict\t%s\n' "$pkg"
     done
     ping_due && printf 'ping\n'
     return 0
@@ -1492,14 +1492,14 @@ find_notification_daemons() {
 # touched, for the same reason
 # This fork provides the same package, so the AUR version has to go
 CONFLICTS=()
-for pkg in caelestia-shell caelestia-shell-git; do
-    caelestia_pkg_installed "$pkg" && CONFLICTS+=("$pkg")
+for pkg in caelestia-shell caelestia-shell-git novae-shell; do
+    caelestia_pkg_installed_exact "$pkg" && CONFLICTS+=("$pkg")
 done
 # these are taken out by install-deps.sh, just before it builds what replaces them
 OLD_CLI=()
 if $INSTALL_DEPS; then
-    for pkg in caelestia-cli caelestia-cli-git caelestia-lib caelestia-lib-git; do
-        caelestia_pkg_installed "$pkg" && OLD_CLI+=("$pkg")
+    for pkg in caelestia-cli caelestia-cli-git caelestia-lib caelestia-lib-git novae-cli novae-lib; do
+        caelestia_pkg_installed_exact "$pkg" && OLD_CLI+=("$pkg")
     done
 fi
 if (( ${#CONFLICTS[@]} + ${#OLD_CLI[@]} )); then
@@ -1547,7 +1547,7 @@ if can_ask; then
     echo
     if $INSTALL_DEPS; then
         [[ $DISTRO == arch ]] && echo "This also brings the whole system up to date, which Arch needs before installing anything."
-        caelestia_pkg_installed quickshell && echo "The stable quickshell is swapped for quickshell-git, which the shell runs on."
+        caelestia_pkg_installed_exact quickshell && echo "The stable quickshell is swapped for quickshell-git, which the shell runs on."
     fi
     echo "It can take a while, mostly the builds from source, and runs on its own."
     confirm_yes "Install now?" || { echo "Stopped. Nothing was changed."; exit 0; }

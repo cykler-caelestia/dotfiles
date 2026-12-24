@@ -241,8 +241,8 @@ CAELESTIA_SRC_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/novae"
 CAELESTIA_FTXUI_VER=7.0.3
 CAELESTIA_FTXUI_URL=https://github.com/ArthurSonzogni/FTXUI.git
 # Packages that own the files these builds install: the old Python cli, and
-# upstream's builds of the C++ cli and the lib
-CAELESTIA_CLI_PKGS=(caelestia-cli caelestia-cli-git caelestia-lib caelestia-lib-git)
+# upstream's and this fork's own packages of the C++ cli and the lib
+CAELESTIA_CLI_PKGS=(caelestia-cli caelestia-cli-git caelestia-lib caelestia-lib-git novae-cli novae-lib)
 
 # -- caelestia_checkout <url> <dir>; clones it, or pulls when the checkout is clean
 caelestia_checkout() {
@@ -313,7 +313,7 @@ caelestia_build_ftxui() {
 caelestia_remove_old_cli() {
     local pkg found=()
     for pkg in "${CAELESTIA_CLI_PKGS[@]}"; do
-        caelestia_pkg_installed "$pkg" && found+=("$pkg")
+        caelestia_pkg_installed_exact "$pkg" && found+=("$pkg")
     done
     if (( ${#found[@]} )); then
         echo
@@ -626,7 +626,7 @@ if caelestia_ensure_build_tools; then
     AUR_REST=()
     AUR_QUICKSHELL=()
     for p in "${AUR_PKGS[@]}"; do
-        if [[ ${p##*/} == quickshell-git ]] && caelestia_pkg_installed quickshell; then
+        if [[ ${p##*/} == quickshell-git ]] && caelestia_pkg_installed_exact quickshell; then
             AUR_QUICKSHELL+=("$p")
         else
             AUR_REST+=("$p")
