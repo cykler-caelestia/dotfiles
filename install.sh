@@ -1575,6 +1575,22 @@ if (( ${#CONFLICTS[@]} )); then
     fi
 fi
 
+# --- Build jobs ---
+# Each compile job can take well over a gigabyte, and ninja runs one per core, so with many
+# cores and not much RAM the machine swaps until it hangs or the kernel starts killing things.
+# One job per 2 GB, and never more than there are cores. Set before the dependencies, since the
+# lib and the cli are built there. Setting the variable yourself overrides this.
+if [[ -z ${CMAKE_BUILD_PARALLEL_LEVEL:-} ]]; then
+    mem_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || echo 0)
+    cores=$(nproc 2>/dev/null || echo 2)
+    jobs=$(( ${mem_kb:-0} / 2097152 ))
+    (( jobs >= 2 )) || jobs=2
+    if (( ${mem_kb:-0} > 0 && jobs < cores )); then
+        echo "==> Building $jobs files at a time, to leave enough RAM for everything else."
+        export CMAKE_BUILD_PARALLEL_LEVEL=$jobs
+    fi
+fi
+
 # --- Dependencies ---
 phase deps
 if $INSTALL_DEPS; then
@@ -1604,18 +1620,6 @@ cmake "${cmake_args[@]}"
 
 # --- Build and install ---
 phase build
-# Each compile job can take well over a gigabyte, and ninja runs one per core,
-# so on a small machine or VM the kernel starts killing things partway
-# through the build. Under 8 GB (7.5 GiB visible, so an 8 GB machine still
-# counts as 8) it builds two at a time instead. Setting the variable yourself
-# overrides this either way.
-if [[ -z ${CMAKE_BUILD_PARALLEL_LEVEL:-} ]]; then
-    mem_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || echo 0)
-    if (( ${mem_kb:-0} > 0 && mem_kb < 7864320 )); then
-        echo "==> Less than 8 GB of RAM, so building two files at a time to avoid running out."
-        export CMAKE_BUILD_PARALLEL_LEVEL=2
-    fi
-fi
 cmake --build build
 phase install
 sudo cmake --install build
