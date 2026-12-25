@@ -164,10 +164,10 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
 
                 delegate: Text {
-                    required property string modelData
+                    required property string line
 
                     width: logView.width
-                    text: modelData
+                    text: line
                     color: Theme.subtextDim
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.fontBodySm

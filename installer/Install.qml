@@ -37,12 +37,16 @@ Singleton {
     readonly property bool running: root.phase !== "" && !root.finished
     readonly property bool ok: root.finished && root.code === 0 && !root.cancelled
 
-    property var log: []
+    // a model rather than an array: appending to it adds one row, where a new array makes the
+    // list rebuild itself on every line of a build that prints thousands
+    readonly property ListModel log: ListModel {}
+    readonly property int logMax: 2000
 
     signal lineLogged(string text)
 
     function start(args: var): void {
-        root.log = [];
+        root.log.clear();
+        events.running = false;
         root.finished = false;
         root.cancelled = false;
         root.autostarts = false;
@@ -51,7 +55,7 @@ Singleton {
         root.progress = 0;
         root.phase = "auth";
         root.phaseText = "Asking for your password";
-        wipe.command = ["sh", "-c", "rm -rf \"$1\" && mkdir -p \"$1\"", "sh", root.dir];
+        wipe.command = ["sh", "-c", "rm -rf \"$1\" && mkdir -p \"$1\" && : > \"$1/events.jsonl\"", "sh", root.dir];
         wipe.argsAfter = args;
         wipe.running = true;
     }
@@ -80,7 +84,8 @@ Singleton {
         onExited: (code) => {
             if (code !== 0)
                 return;
-            events.path = root.dir + "/events.jsonl";
+            events.command = ["tail", "-n", "+1", "-f", root.dir + "/events.jsonl"];
+            events.running = true;
             // -- first: the flags past it are install.sh's, not the runner's
             // NOTE(fork): CYKLER_INSTALLER_DEMO=1 plays back a made-up install instead, for filming
             runner.command = ["python3", "-I", Qt.resolvedUrl(Quickshell.env("CYKLER_INSTALLER_DEMO") === "1" ? "demo-runner.py" : "runner.py").toString().replace("file://", ""), "--src", root.src, "--dir", root.dir, "--"].concat(wipe.argsAfter);
@@ -109,26 +114,20 @@ Singleton {
         }
     }
 
-    // one json object a line, appended as the install talks
-    FileView {
+    // one json object a line, appended as the install talks. followed with tail, so each line is
+    // read once: reading the whole file again for every line froze the window partway through
+    Process {
         id: events
 
-        property int seen: 0
-
-        watchChanges: true
-        onFileChanged: this.reload()
-        onLoaded: {
-            const lines = this.text().split("\n");
-            for (let i = events.seen; i < lines.length; i++) {
-                const raw = lines[i].trim();
-                if (raw === "")
-                    continue;
+        stdout: SplitParser {
+            onRead: (raw) => {
+                if (raw.trim() === "")
+                    return;
                 try {
                     root.take(JSON.parse(raw));
                 } catch (e) {
                 }
             }
-            events.seen = lines.length - 1;
         }
     }
 
@@ -146,7 +145,12 @@ Singleton {
             root.authok = true;
             break;
         case "line":
-            root.log = root.log.concat([ev.text]);
+            root.log.append({
+                "line": ev.text
+            });
+            // the whole log is in install.log; the window only keeps the end of it
+            if (root.log.count > root.logMax)
+                root.log.remove(0, root.log.count - root.logMax);
             root.lineLogged(ev.text);
             break;
         case "note":
